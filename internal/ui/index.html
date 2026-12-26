@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <title>MultiWAN Personal — Dual Wi-Fi Load Balancer</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111a2e;
+      --card-border: #1e2d4a;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .container { max-width: 980px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .title h1 { font-size: 1.45rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .badge {
+      font-size: 0.72rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .subtitle { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.86rem;
+      font-weight: 600;
+      transition: 0.15s;
+    }
+    button:hover { background: #26354d; border-color: var(--accent); }
+    button.primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+    button.primary:hover { background: #0369a1; }
+    button.active-green { background: #16a34a; border-color: #22c55e; color: #fff; }
+    button.danger { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+    button.danger:hover { background: rgba(239, 68, 68, 0.28); }
+
+    .grid-top {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .stat-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-value { font-size: 1.55rem; font-weight: 700; margin-top: 6px; }
+    .stat-sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+
+    .control-bar {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .mode-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .mode-btn.selected { background: rgba(56, 189, 248, 0.2); border-color: var(--accent); color: var(--accent); }
+
+    .proxy-info {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .pill {
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-family: Consolas, monospace;
+      color: #cbd5e1;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .section-header h2 { font-size: 1.05rem; }
+    label.checkbox { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); cursor: pointer; }
+
+    .if-list { display: grid; gap: 12px; }
+    .if-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: center;
+    }
+    .if-card.disabled { opacity: 0.55; }
+    .if-name { font-size: 1.05rem; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .dot.up { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.down { background: var(--red); }
+    .tag {
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: #1e293b;
+      color: var(--muted);
+    }
+    .tag.ok { background: rgba(34, 197, 94, 0.15); color: #4ade80; }
+    .tag.err { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+    .if-meta { font-size: 0.83rem; color: var(--muted); margin-top: 6px; display: flex; gap: 14px; flex-wrap: wrap; }
+    .if-stats { margin-top: 10px; display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.85rem; }
+    .bar-wrap { margin-top: 8px; height: 6px; background: #0f172a; border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #0284c7, #38bdf8); width: 0%; transition: width 0.35s; }
+
+    .if-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; min-width: 170px; }
+    .weight-row { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); }
+    input[type="range"] { width: 95px; accent-color: var(--accent); }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #1e293b;
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      display: none;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    }
+    .test-box {
+      margin-top: 16px;
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: Consolas, monospace;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      display: none;
+      white-space: pre-wrap;
+    }
+    .note {
+      margin-top: 18px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.55;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title">
+        <h1>MultiWAN Personal <span class="badge">Local Proxy + Auto-Failover</span></h1>
+        <div class="subtitle">กระจายโหลดและสลับเน็ตอัตโนมัติสำหรับ Wi-Fi 2 เส้น / USB Tethering / LAN (ใช้ฟรี ไม่ต้องมี VPS)</div>
+      </div>
+      <div class="actions">
+        <button class="primary" onclick="launchChrome()">🚀 เปิด Chrome โหมด 2 เน็ต</button>
+        <button class="primary" onclick="launchEdge()">🌐 เปิด Edge โหมด 2 เน็ต</button>
+        <button id="autoStartBtn" onclick="toggleAutoStart()">🔁 เปิดอัตโนมัติ: ปิด</button>
+        <button onclick="refreshAdapters()">🔄 สแกนการ์ดเน็ต</button>
+        <button onclick="runMultiTest()">⚡ ทดสอบ 2 เส้น</button>
+        <button class="danger" onclick="shutdownApp()">⏻ ปิดแอป & คืนค่าเน็ต</button>
+      </div>
+    </header>
+
+    <div class="grid-top">
+      <div class="stat-card">
+        <div class="stat-label">ความเร็วดาวน์โหลดรวม (Live)</div>
+        <div class="stat-value" id="totalRxSpeed">0 KB/s</div>
+        <div class="stat-sub" id="totalRxBytes">รวมทั้งหมด: 0 MB</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">ความเร็วอัปโหลดรวม (Live)</div>
+        <div class="stat-value" id="totalTxSpeed">0 KB/s</div>
+        <div class="stat-sub" id="totalTxBytes">รวมทั้งหมด: 0 MB</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">การ์ดเน็ตที่พร้อมใช้งาน</div>
+        <div class="stat-value" id="activeIfCount">0 / 0</div>
+        <div class="stat-sub" id="activeConnCount">การเชื่อมต่อที่วิ่งอยู่: 0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Windows System Proxy</div>
+        <div style="margin-top:10px">
+          <button id="sysProxyBtn" class="primary" style="width:100%" onclick="toggleSysProxy()">เปิดใช้งานทั้งเครื่อง</button>
+        </div>
+        <div class="stat-sub" id="sysProxyHint">ปิดอยู่ (ตั้งค่าในแอปเองหรือกดเปิด)</div>
+      </div>
+    </div>
+
+    <div class="control-bar">
+      <div class="mode-group">
+        <span style="font-size:0.86rem;color:var(--muted)">โหมดทำงาน:</span>
+        <button id="modeSmart" class="mode-btn" onclick="setMode('smart')">🧠 Smart Sticky (แนะนำ · เว็บล็อกอินไม่พัง)</button>
+        <button id="modeBalance" class="mode-btn" onclick="setMode('balance')">⚡ Turbo Balance (สลับทุกท่อ)</button>
+        <button id="modeFailover" class="mode-btn" onclick="setMode('failover')">🛡️ Failover (หลัก + สำรอง)</button>
+      </div>
+      <div class="proxy-info">
+        <span class="pill">HTTP (Smart): <b id="httpAddr">127.0.0.1:8888</b></span>
+        <span class="pill">Turbo (IDM): <b id="turboAddr">127.0.0.1:8889</b></span>
+        <span class="pill">SOCKS5: <b id="socksAddr">127.0.0.1:1080</b></span>
+      </div>
+    </div>
+
+    <div class="section-header">
+      <h2>รายการการ์ดเน็ตเวิร์กในเครื่อง <span id="lastSync" style="font-size:0.78rem;font-weight:400;color:var(--muted);margin-left:8px"></span></h2>
+      <label class="checkbox">
+        <input type="checkbox" id="showVirtual" onchange="toggleShowVirtual()" />
+        แสดงการ์ดจำลอง / VPN (WSL, McAfee_VPN ฯลฯ)
+      </label>
+    </div>
+
+    <div class="if-list" id="ifList"></div>
+    <div class="test-box" id="testBox"></div>
+
+    <div class="stat-card" style="margin-top:18px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+        <div>
+          <b style="font-size:0.98rem">📡 Wi-Fi Channel Analyzer (กราฟตรวจคลื่นชนกันในบ้าน)</b>
+          <div style="font-size:0.8rem;color:var(--muted);margin-top:2px">สีฟ้า/เขียว = โล่งไม่ชนใคร · <span style="color:#f87171;font-weight:600">สีแดง = คลื่นชนกัน!</span> (กดสแกนเมื่ออยากเช็ก เพื่อไม่ให้กวนค่า Ping)</div>
+        </div>
+        <button class="primary" onclick="scanWiFiChannels()">📡 สแกนคลื่น Wi-Fi</button>
+      </div>
+      <div id="wifiAlerts" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:8px;font-size:0.83rem;line-height:1.5"></div>
+      <div style="display:grid;gap:14px">
+        <div>
+          <div style="font-size:0.82rem;color:var(--muted);margin-bottom:4px"><b>ย่าน 5 GHz</b> (โซน 36–48 · โซน 149–161 · ช่องเดี่ยว 165)</div>
+          <div id="chart5g" style="background:#0f172a;border:1px solid var(--card-border);border-radius:10px;padding:8px;overflow-x:auto"></div>
+        </div>
+        <div>
+          <div style="font-size:0.82rem;color:var(--muted);margin-bottom:4px"><b>ย่าน 2.4 GHz</b> (แนะนำแยกใช้เฉพาะช่อง 1, 6, 11)</div>
+          <div id="chart24g" style="background:#0f172a;border:1px solid var(--card-border);border-radius:10px;padding:8px;overflow-x:auto"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-card" style="margin-top:18px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <div>
+          <b style="font-size:0.95rem">🛡️ รายการโดเมนยกเว้น Proxy (Bypass List)</b>
+          <div style="font-size:0.8rem;color:var(--muted);margin-top:2px">โดเมนเหล่านี้จะวิ่งออกเน็ตตรง ไม่ผ่าน Proxy (Antigravity, Claude, Microsoft Store, ธนาคาร, LINE, Discord) — บันทึกอัตโนมัติใน <code>config.json</code></div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button onclick="toggleBypassEditor()">✏️ แก้ไขรายการ (<span id="bypassCount">0</span>)</button>
+          <button onclick="resetBypass()">↩️ คืนค่าเริ่มต้น</button>
+        </div>
+      </div>
+      <div id="bypassEditor" style="display:none;margin-top:10px">
+        <textarea id="bypassText" rows="6" style="width:100%;background:#0f172a;color:#e2e8f0;border:1px solid var(--card-border);border-radius:8px;padding:10px;font-family:Consolas,monospace;font-size:0.82rem;resize:vertical"></textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+          <span style="font-size:0.78rem;color:var(--muted)">ใส่ 1 โดเมนต่อ 1 บรรทัด เช่น <code>*.example.com</code></span>
+          <button class="primary" onclick="saveBypass()">💾 บันทึกรายการ Bypass</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="note">
+      <b>💡 วิธีใช้งานที่ปลอดภัย 100% (ไร้บั๊กกับ Antigravity / Claude / Microsoft Store):</b><br/>
+      1. <b>แนะนำสุด:</b> กดปุ่ม <b>"🚀 เปิด Chrome โหมด 2 เน็ต (ปลอดภัย)"</b> ด้านบน — จะเปิดหน้าต่าง Chrome แยกที่วิ่ง 2 เน็ตให้ทันทีโดย <b>ไม่ต้องเปิด System Proxy ทั้งเครื่อง</b> (แอปอื่นในเครื่องไม่โดนผลกระทบเลย)<br/>
+      2. <b>สายโหลดไฟล์ IDM:</b> เอา <code>127.0.0.1:8889</code> (พอร์ต Turbo) ไปกรอกใน IDM เพื่อให้โหลดไฟล์บวกความเร็ว 2 เส้นเต็มสปีด<br/>
+      3. <b>System Tray:</b> กดกากบาท (X) ปิดหน้าต่างนี้ได้ แอปจะพับลงไปทำงานเงียบๆ ที่มุมขวาล่าง (คลิกขวาที่ไอคอนเพื่อเปิดหน้าต่างหรือปิดแอปอย่างปลอดภัยครับ)
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let lastData = null;
+    let bypassLoaded = false;
+
+    function fmtSpeed(bps) {
+      if (bps >= 1024 * 1024) return (bps / (1024 * 1024)).toFixed(2) + ' MB/s';
+      if (bps >= 1024) return (bps / 1024).toFixed(1) + ' KB/s';
+      return bps + ' B/s';
+    }
+    function fmtBytes(b) {
+      if (b >= 1024 * 1024 * 1024) return (b / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+      if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + ' MB';
+      if (b >= 1024) return (b / 1024).toFixed(1) + ' KB';
+      return b + ' B';
+    }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => el.style.display = 'none', 2600);
+    }
+
+    async function fetchStatus() {
+      try {
+        const res = await fetch('/api/status');
+        if (!res.ok) return;
+        lastData = await res.json();
+        document.getElementById('lastSync').textContent = 'อัปเดตสด: ' + new Date().toLocaleTimeString('th-TH');
+        renderLast();
+      } catch (e) {}
+    }
+
+    function renderLast() {
+      if (!lastData) return;
+      const d = lastData;
+      document.getElementById('httpAddr').textContent = d.httpProxy;
+      document.getElementById('turboAddr').textContent = d.turboProxy || '127.0.0.1:8889';
+      document.getElementById('socksAddr').textContent = d.socks5Proxy;
+
+      document.getElementById('modeSmart').classList.toggle('selected', d.mode === 'smart');
+      document.getElementById('modeBalance').classList.toggle('selected', d.mode === 'balance');
+      document.getElementById('modeFailover').classList.toggle('selected', d.mode === 'failover');
+
+      const autoBtn = document.getElementById('autoStartBtn');
+      if (d.autoStartEnabled) {
+        autoBtn.textContent = '🔁 เปิดอัตโนมัติ: เปิดอยู่';
+        autoBtn.className = 'active-green';
+      } else {
+        autoBtn.textContent = '🔁 เปิดอัตโนมัติ: ปิดอยู่';
+        autoBtn.className = '';
+      }
+
+      const sysBtn = document.getElementById('sysProxyBtn');
+      const sysHint = document.getElementById('sysProxyHint');
+      if (d.systemProxyEnabled) {
+        sysBtn.textContent = '✅ เปิดใช้งานทั้งเครื่องอยู่ (กดเพื่อปิด)';
+        sysBtn.className = 'active-green';
+        sysHint.textContent = 'Chrome / Edge / ระบบ Windows กำลังวิ่งผ่าน MultiWAN';
+      } else {
+        sysBtn.textContent = 'เปิดใช้งานทั้งเครื่อง (System Proxy)';
+        sysBtn.className = 'primary';
+        sysHint.textContent = 'ปิดอยู่ (กดเปิดเพื่อใช้ทันที หรือตั้งใน IDM/Browser เอง)';
+      }
+
+      const showVirtEl = document.getElementById('showVirtual');
+      if (!bypassLoaded && typeof d.showVirtual === 'boolean') {
+        showVirtEl.checked = d.showVirtual;
+      }
+      if (Array.isArray(d.bypassDomains)) {
+        document.getElementById('bypassCount').textContent = d.bypassDomains.length;
+        if (!bypassLoaded) {
+          document.getElementById('bypassText').value = d.bypassDomains.join('\n');
+          bypassLoaded = true;
+        }
+      }
+      const showVirtual = showVirtEl.checked;
+      let totalRxBps = 0, totalTxBps = 0, totalRx = 0, totalTx = 0;
+      let healthyEnabled = 0, enabledCount = 0, totalActiveConns = 0;
+
+      for (const iface of d.interfaces) {
+        totalRxBps += iface.rxBps;
+        totalTxBps += iface.txBps;
+        totalRx += iface.totalRx;
+        totalTx += iface.totalTx;
+        totalActiveConns += iface.activeConns;
+        if (iface.enabled) {
+          enabledCount++;
+          if (iface.healthy) healthyEnabled++;
+        }
+      }
+
+      document.getElementById('totalRxSpeed').textContent = fmtSpeed(totalRxBps);
+      document.getElementById('totalTxSpeed').textContent = fmtSpeed(totalTxBps);
+      document.getElementById('totalRxBytes').textContent = 'รวมทั้งหมด: ' + fmtBytes(totalRx);
+      document.getElementById('totalTxBytes').textContent = 'รวมทั้งหมด: ' + fmtBytes(totalTx);
+      document.getElementById('activeIfCount').textContent = `${healthyEnabled} / ${enabledCount} เส้น`;
+      document.getElementById('activeConnCount').textContent = `การเชื่อมต่อที่วิ่งอยู่: ${totalActiveConns}`;
+
+      const listEl = document.getElementById('ifList');
+      const visible = d.interfaces.filter(i => showVirtual || !i.isVirtual);
+      if (visible.length === 0) {
+        listEl.innerHTML = '<div class="stat-card" style="color:var(--muted)">ไม่พบการ์ดเน็ตเวิร์กที่เชื่อมต่ออยู่ ลองติ๊ก "แสดงการ์ดจำลอง" หรือกดสแกนใหม่</div>';
+        return;
+      }
+
+      const maxSpeed = Math.max(1024 * 100, ...visible.map(v => v.rxBps + v.txBps));
+      listEl.innerHTML = visible.map(i => {
+        const pct = Math.min(100, Math.round(((i.rxBps + i.txBps) / maxSpeed) * 100));
+        const pingTag = i.healthy
+          ? `<span class="tag ok">ONLINE · ${i.latencyMs} ms</span>`
+          : `<span class="tag err">OFFLINE</span>`;
+        const ssidTag = i.ssid
+          ? `<span class="tag" style="background:rgba(56,189,248,0.14);color:#7dd3fc;">📶 ${escapeHtml(i.ssid)}${i.band ? ' · ' + escapeHtml(i.band) : ''}${i.signal ? ' (' + escapeHtml(i.signal) + ')' : ''}</span>`
+          : '';
+        const virtTag = i.isVirtual ? `<span class="tag">Virtual/VPN</span>` : '';
+        return `
+          <div class="if-card ${i.enabled ? '' : 'disabled'}">
+            <div>
+              <div class="if-name">
+                <span class="dot ${i.healthy ? 'up' : 'down'}"></span>
+                ${escapeHtml(i.name)}
+                ${ssidTag}
+                ${pingTag}
+                ${virtTag}
+              </div>
+              <div class="if-meta">
+                <span>IP: <b>${escapeHtml(i.ip)}</b></span>
+                <span>Connections: <b>${i.activeConns}</b> (สะสม ${i.totalConns})</span>
+              </div>
+              <div class="if-stats">
+                <span>⬇️ <b>${fmtSpeed(i.rxBps)}</b> (${fmtBytes(i.totalRx)})</span>
+                <span>⬆️ <b>${fmtSpeed(i.txBps)}</b> (${fmtBytes(i.totalTx)})</span>
+              </div>
+              <div class="bar-wrap"><div class="bar-fill" style="width:${pct}%"></div></div>
+            </div>
+            <div class="if-controls">
+              <button class="${i.enabled ? 'active-green' : ''}" onclick="toggleIf('${escapeAttr(i.name)}', ${!i.enabled})">
+                ${i.enabled ? 'ใช้งานอยู่ (ON)' : 'ปิดใช้งาน (OFF)'}
+              </button>
+              <div class="weight-row">
+                <span>น้ำหนัก: <b id="w-${escapeAttr(i.name)}">${i.weight}</b></span>
+                <input type="range" min="1" max="10" value="${i.weight}"
+                  onchange="setWeight('${escapeAttr(i.name)}', Number(this.value))" />
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function escapeAttr(s) {
+      return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    async function setMode(mode) {
+      await fetch('/api/mode', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({mode})
+      });
+      const labels = { smart: 'Smart Sticky (ล็อก 1 โดเมน = 1 IP)', balance: 'Turbo Balance', failover: 'Failover' };
+      showToast('เปลี่ยนโหมดเป็น ' + (labels[mode] || mode));
+      fetchStatus();
+    }
+
+    async function toggleIf(name, enabled) {
+      await fetch('/api/interface', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name, enabled})
+      });
+      fetchStatus();
+    }
+
+    async function setWeight(name, weight) {
+      await fetch('/api/interface', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name, weight})
+      });
+      showToast(`ตั้งน้ำหนัก ${name} = ${weight}`);
+      fetchStatus();
+    }
+
+    async function toggleAutoStart() {
+      const enable = !(lastData && lastData.autoStartEnabled);
+      const res = await fetch('/api/autostart', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({enabled: enable})
+      });
+      if (res.ok) {
+        showToast(enable ? 'เปิด Auto-Start ตอนเปิดเครื่องแล้ว (ซ่อนใน System Tray)' : 'ปิด Auto-Start ตอนเปิดเครื่องแล้ว');
+        fetchStatus();
+      } else {
+        showToast('ตั้งค่า Auto-Start ไม่สำเร็จ');
+      }
+    }
+
+    async function toggleSysProxy() {
+      const enable = !(lastData && lastData.systemProxyEnabled);
+      const res = await fetch('/api/sysproxy', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({enabled: enable})
+      });
+      if (res.ok) {
+        showToast(enable ? 'เปิด Windows System Proxy แล้ว' : 'ปิด Windows System Proxy แล้ว');
+        fetchStatus();
+      } else {
+        showToast('ตั้งค่า System Proxy ไม่สำเร็จ');
+      }
+    }
+
+    async function refreshAdapters() {
+      showToast('กำลังสแกนการ์ดเน็ตและเช็กปิง...');
+      await fetch('/api/refresh', {method: 'POST'});
+      fetchStatus();
+    }
+
+    async function runMultiTest() {
+      const box = document.getElementById('testBox');
+      box.style.display = 'block';
+      box.textContent = 'กำลังยิงทดสอบ 6 การเชื่อมต่อพร้อมกันผ่าน Proxy...';
+      try {
+        const res = await fetch('/api/test', {method: 'POST'});
+        const data = await res.json();
+        box.textContent = 'ผลทดสอบยิง 6 ท่อพร้อมกัน:\n' + data.results.map((r, idx) =>
+          `#${idx+1}: ${r.ok ? '✅ OK' : '❌ FAIL'} | ผ่านการ์ด: ${r.interface || '-'} | เวลา: ${r.ms} ms ${r.error ? '(' + r.error + ')' : ''}`
+        ).join('\n');
+        fetchStatus();
+      } catch (e) {
+        box.textContent = 'ทดสอบไม่สำเร็จ: ' + e;
+      }
+    }
+
+    async function toggleShowVirtual() {
+      const val = document.getElementById('showVirtual').checked;
+      renderLast();
+      await fetch('/api/prefs', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({showVirtual: val})
+      });
+    }
+
+    function toggleBypassEditor() {
+      const el = document.getElementById('bypassEditor');
+      el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    }
+
+    async function saveBypass() {
+      const lines = document.getElementById('bypassText').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const res = await fetch('/api/bypass', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({domains: lines})
+      });
+      if (res.ok) {
+        const data = await res.json();
+        document.getElementById('bypassText').value = data.bypassDomains.join('\n');
+        document.getElementById('bypassCount').textContent = data.bypassDomains.length;
+        showToast('บันทึกรายการ Bypass ลง config.json แล้ว');
+      }
+    }
+
+    async function resetBypass() {
+      if (!confirm('คืนค่ารายการ Bypass กลับเป็นค่าเริ่มต้น (AI, Microsoft Store, ธนาคาร, แชท) ใช่ไหมครับ?')) return;
+      const res = await fetch('/api/bypass', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({reset: true})
+      });
+      if (res.ok) {
+        const data = await res.json();
+        document.getElementById('bypassText').value = data.bypassDomains.join('\n');
+        document.getElementById('bypassCount').textContent = data.bypassDomains.length;
+        showToast('คืนค่ารายการ Bypass เริ่มต้นแล้ว');
+      }
+    }
+
+    async function launchChrome() {
+      const res = await fetch('/api/launch-chrome', {method: 'POST'});
+      if (res.ok) {
+        const data = await res.json();
+        showToast('เปิด ' + data.browser + ' โหมด 2 เน็ตแล้ว (ไม่กวนแอปอื่น)');
+      } else {
+        showToast('เปิด Chrome ไม่สำเร็จ');
+      }
+    }
+
+    async function launchEdge() {
+      const res = await fetch('/api/launch-edge', {method: 'POST'});
+      if (res.ok) {
+        const data = await res.json();
+        showToast('เปิด ' + data.browser + ' โหมด 2 เน็ตแล้ว (ไม่กวนแอปอื่น)');
+      } else {
+        showToast('เปิด Edge ไม่สำเร็จ');
+      }
+    }
+
+    async function shutdownApp() {
+      if (!confirm('ปิดแอป MultiWAN และคืนค่าเน็ต Windows กลับเป็นปกติใช่ไหมครับ?')) return;
+      try {
+        await fetch('/api/shutdown', {method: 'POST'});
+      } catch (e) {}
+      document.body.innerHTML = '<div style="text-align:center;margin-top:80px;font-family:sans-serif;color:#e2e8f0"><h2>✅ ปิดแอป MultiWAN และคืนค่า Windows Proxy เรียบร้อยแล้ว</h2><p style="color:#94a3b8;margin-top:8px">คุณสามารถปิดแท็บนี้ได้เลยครับ</p></div>';
+    }
+
+    async function scanWiFiChannels() {
+      const c5 = document.getElementById('chart5g');
+      const c24 = document.getElementById('chart24g');
+      c5.innerHTML = '<div style="color:#94a3b8;font-size:0.82rem;padding:12px">กำลังสแกนคลื่น 5 GHz...</div>';
+      c24.innerHTML = '<div style="color:#94a3b8;font-size:0.82rem;padding:12px">กำลังสแกนคลื่น 2.4 GHz...</div>';
+      try {
+        const res = await fetch('/api/wifi-scan');
+        if (!res.ok) throw new Error('scan failed');
+        const data = await res.json();
+        const nets = data.networks || [];
+        renderChannelChart('chart5g', nets.filter(n => n.band.includes('5')), [36, 40, 44, 48, 52, 64, 100, 149, 153, 157, 161, 165], true);
+        renderChannelChart('chart24g', nets.filter(n => n.band.includes('2.4')), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], false);
+        renderWiFiAlerts(nets);
+      } catch (e) {
+        c5.innerHTML = '<div style="color:#f87171;font-size:0.82rem;padding:12px">สแกนไม่สำเร็จ</div>';
+        c24.innerHTML = '';
+      }
+    }
+
+    function renderWiFiAlerts(nets) {
+      const box = document.getElementById('wifiAlerts');
+      const conflicts = nets.filter(n => n.conflict);
+      box.style.display = 'block';
+      if (conflicts.length === 0) {
+        box.style.background = 'rgba(34, 197, 94, 0.12)';
+        box.style.border = '1px solid rgba(34, 197, 94, 0.35)';
+        box.style.color = '#86efac';
+        box.innerHTML = '✅ <b>เยี่ยมมาก! ไม่พบคลื่น Wi-Fi ชนกันในบ้านตอนนี้</b> ทุกช่องสัญญาณแยกกันโล่งเรียบร้อยครับ';
+      } else {
+        box.style.background = 'rgba(239, 68, 68, 0.12)';
+        box.style.border = '1px solid rgba(239, 68, 68, 0.45)';
+        box.style.color = '#fca5a5';
+        const lines = conflicts.map(n =>
+          `• <b>${escapeHtml(n.ssid || '(Hidden)')}</b> (${escapeHtml(n.band)} Ch ${n.channel}, ${n.signal}%) ชนกับ: <b>${escapeHtml((n.conflictWith || []).join(', '))}</b>`
+        );
+        box.innerHTML = '⚠️ <b>พบคลื่น Wi-Fi ชนกัน (แสดงสีแดงบนกราฟ):</b><br/>' + lines.join('<br/>');
+      }
+    }
+
+    function renderChannelChart(elId, nets, channels, is5g) {
+      const el = document.getElementById(elId);
+      const W = 860, H = 195, padL = 36, padR = 24, padT = 26, padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const xForIdx = idx => padL + (idx / (channels.length - 1)) * plotW;
+
+      const palette = ['#38bdf8', '#22c55e', '#a78bfa', '#34d399', '#60a5fa', '#f472b6'];
+      let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">`;
+
+      // Horizontal grid lines
+      for (const pct of [25, 50, 75, 100]) {
+        const y = padT + plotH * (1 - pct / 100);
+        svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1e293b" stroke-dasharray="3,3" />`;
+        svg += `<text x="${padL - 6}" y="${y + 3}" fill="#64748b" font-size="10" text-anchor="end">${pct}%</text>`;
+      }
+
+      // X-axis channels
+      channels.forEach((ch, idx) => {
+        const x = xForIdx(idx);
+        svg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" stroke="#1e293b" stroke-width="0.6" />`;
+        svg += `<text x="${x}" y="${H - 10}" fill="#94a3b8" font-size="11" text-anchor="middle">${ch}</text>`;
+      });
+
+      // Draw smooth bell/trapezoid curve per network
+      const baseY = padT + plotH;
+      nets.forEach((n, i) => {
+        let idx = channels.indexOf(n.channel);
+        if (idx < 0) {
+          // find nearest channel
+          let best = 0, bestD = 9999;
+          channels.forEach((c, ci) => { const d = Math.abs(c - n.channel); if (d < bestD) { bestD = d; best = ci; } });
+          idx = best;
+        }
+        const cx = xForIdx(idx);
+        const halfSpan = is5g ? (n.channel === 165 ? 24 : 52) : 64;
+        const peakY = padT + plotH * (1 - Math.max(12, Math.min(100, n.signal)) / 100);
+        const color = n.conflict ? '#ef4444' : (n.connected ? '#22c55e' : palette[i % palette.length]);
+        const fillOpacity = n.conflict ? '0.24' : '0.16';
+        const strokeW = n.connected || n.conflict ? '2.4' : '1.6';
+
+        const x1 = Math.max(padL, cx - halfSpan);
+        const x2 = Math.min(W - padR, cx + halfSpan);
+        const path = `M ${x1} ${baseY} C ${x1 + (cx - x1) * 0.45} ${baseY}, ${cx - (cx - x1) * 0.35} ${peakY}, ${cx} ${peakY} C ${cx + (x2 - cx) * 0.35} ${peakY}, ${x2 - (x2 - cx) * 0.45} ${baseY}, ${x2} ${baseY} Z`;
+        svg += `<path d="${path}" fill="${color}" fill-opacity="${fillOpacity}" stroke="${color}" stroke-width="${strokeW}" />`;
+
+        // Stagger label Y slightly if multiple networks share same channel
+        const sameBefore = nets.slice(0, i).filter(o => o.channel === n.channel).length;
+        const labelY = Math.max(13, peakY - 6 - sameBefore * 13);
+        const label = `${n.ssid || '(Hidden)'} (${n.signal}%)${n.connected ? ' ★' : ''}`;
+        svg += `<text x="${cx}" y="${labelY}" fill="${color}" font-size="10.5" font-weight="700" text-anchor="middle">${escapeHtml(label)}</text>`;
+      });
+
+      if (nets.length === 0) {
+        svg += `<text x="${W / 2}" y="${H / 2}" fill="#64748b" font-size="12" text-anchor="middle">ไม่พบสัญญาณในย่านนี้</text>`;
+      }
+      svg += '</svg>';
+      el.innerHTML = svg;
+    }
+
+    fetchStatus();
+    scanWiFiChannels();
+    setInterval(fetchStatus, 1000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# Compiled binary
+multiwan.exe
+
+# Local runtime config & browser profiles
+config.json
+config.json.tmp
+ui-window-profile/
+chrome-dualwan-profile/
+edge-dualwan-profile/
+
+# Logs & temp
+*.log
+*.tmp
