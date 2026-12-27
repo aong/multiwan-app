@@ -99,12 +99,71 @@ func channelBlock5G(ch int) int {
 	}
 }
 
+func parseMAC6(s string) ([6]byte, bool) {
+	var out [6]byte
+	parts := strings.Split(strings.TrimSpace(s), ":")
+	if len(parts) != 6 {
+		return out, false
+	}
+	for i, p := range parts {
+		v, err := strconv.ParseUint(p, 16, 8)
+		if err != nil {
+			return out, false
+		}
+		out[i] = byte(v)
+	}
+	return out, true
+}
+
+func absByteDiff(a, b byte) int {
+	if a >= b {
+		return int(a - b)
+	}
+	return int(b - a)
+}
+
+// isSameRouterVirtualAP returns true when two BSSIDs on the exact same channel
+// are virtual interfaces (e.g., Mesh backhaul / Hidden SSID) emitted by the same physical AP radio.
+func isSameRouterVirtualAP(a, b NearbyNetwork) bool {
+	if a.Channel != b.Channel {
+		return false
+	}
+	macA, okA := parseMAC6(a.BSSID)
+	macB, okB := parseMAC6(b.BSSID)
+	if !okA || !okB {
+		return false
+	}
+	// Same OUI when ignoring the Locally Administered bit (0x02) on octet 0
+	if (macA[0]&^0x02) != (macB[0]&^0x02) || macA[1] != macB[1] || macA[2] != macB[2] {
+		return false
+	}
+	laDiff := (macA[0] & 0x02) != (macB[0] & 0x02)
+	hasHidden := a.SSID == "" || b.SSID == ""
+	if !laDiff && !hasHidden {
+		return false
+	}
+	// Common multi-BSSID patterns:
+	// 1) Octet 3 incremented (e.g. c0:fd:84:e2:24:5c vs c2:fd:84:e3:24:5c)
+	if absByteDiff(macA[3], macB[3]) <= 1 && macA[4] == macB[4] && macA[5] == macB[5] {
+		return true
+	}
+	// 2) Sequential last octet on same radio (e.g. xx:xx:xx:aa:bb:5c vs xx:xx:xx:aa:bb:5d)
+	if macA[3] == macB[3] && macA[4] == macB[4] && absByteDiff(macA[5], macB[5]) <= 7 {
+		return true
+	}
+	return false
+}
+
 func channelsConflict(a, b NearbyNetwork) bool {
 	if a.Band != b.Band || a.Channel <= 0 || b.Channel <= 0 {
 		return false
 	}
 	// Ignore very weak distant neighbor APs (< 45%)
 	if a.Signal < 45 || b.Signal < 45 {
+		return false
+	}
+	// Ignore Virtual/Hidden BSSIDs emitted by the same physical router radio
+	if isSameRouterVirtualAP(a, b) {
 		return false
 	}
 	if strings.Contains(a.Band, "2.4") {
@@ -118,6 +177,16 @@ func channelsConflict(a, b NearbyNetwork) bool {
 	return channelBlock5G(a.Channel) == channelBlock5G(b.Channel)
 }
 
+func displayNetName(n NearbyNetwork) string {
+	if n.SSID != "" {
+		return n.SSID
+	}
+	if n.BSSID != "" {
+		return "(Hidden) [" + n.BSSID + "]"
+	}
+	return "(Hidden)"
+}
+
 func AnnotateConflicts(nets []NearbyNetwork) []NearbyNetwork {
 	for i := range nets {
 		nets[i].Conflict = false
@@ -128,16 +197,8 @@ func AnnotateConflicts(nets []NearbyNetwork) []NearbyNetwork {
 			if channelsConflict(nets[i], nets[j]) {
 				nets[i].Conflict = true
 				nets[j].Conflict = true
-				nameJ := nets[j].SSID
-				if nameJ == "" {
-					nameJ = "(Hidden)"
-				}
-				nameI := nets[i].SSID
-				if nameI == "" {
-					nameI = "(Hidden)"
-				}
-				nets[i].ConflictWith = append(nets[i].ConflictWith, nameJ)
-				nets[j].ConflictWith = append(nets[j].ConflictWith, nameI)
+				nets[i].ConflictWith = append(nets[i].ConflictWith, displayNetName(nets[j]))
+				nets[j].ConflictWith = append(nets[j].ConflictWith, displayNetName(nets[i]))
 			}
 		}
 	}

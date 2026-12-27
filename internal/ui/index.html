@@ -654,16 +654,30 @@
         box.style.background = 'rgba(239, 68, 68, 0.12)';
         box.style.border = '1px solid rgba(239, 68, 68, 0.45)';
         box.style.color = '#fca5a5';
-        const lines = conflicts.map(n =>
-          `• <b>${escapeHtml(n.ssid || '(Hidden)')}</b> (${escapeHtml(n.band)} Ch ${n.channel}, ${n.signal}%) ชนกับ: <b>${escapeHtml((n.conflictWith || []).join(', '))}</b>`
-        );
+        const lines = conflicts.map(n => {
+          const name = n.ssid ? n.ssid : (n.bssid ? `(Hidden) [${n.bssid}]` : '(Hidden)');
+          return `• <b>${escapeHtml(name)}</b> (${escapeHtml(n.band)} Ch ${n.channel}, ${n.signal}%) ชนกับ: <b>${escapeHtml((n.conflictWith || []).join(', '))}</b>`;
+        });
         box.innerHTML = '⚠️ <b>พบคลื่น Wi-Fi ชนกัน (แสดงสีแดงบนกราฟ):</b><br/>' + lines.join('<br/>');
       }
     }
 
+    function measureLabelWidth(text) {
+      if (!renderChannelChart._ctx) {
+        const c = document.createElement('canvas');
+        renderChannelChart._ctx = c.getContext('2d');
+      }
+      const ctx = renderChannelChart._ctx;
+      if (ctx) {
+        ctx.font = '700 10.5px system-ui, -apple-system, Segoe UI, sans-serif';
+        return Math.ceil(ctx.measureText(text).width) + 8;
+      }
+      return text.length * 6.5 + 8;
+    }
+
     function renderChannelChart(elId, nets, channels, is5g) {
       const el = document.getElementById(elId);
-      const W = 860, H = 195, padL = 36, padR = 24, padT = 26, padB = 30;
+      const W = 860, H = 220, padL = 36, padR = 24, padT = 44, padB = 28;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
       const xForIdx = idx => padL + (idx / (channels.length - 1)) * plotW;
@@ -685,12 +699,12 @@
         svg += `<text x="${x}" y="${H - 10}" fill="#94a3b8" font-size="11" text-anchor="middle">${ch}</text>`;
       });
 
-      // Draw smooth bell/trapezoid curve per network
+      // Draw smooth bell/trapezoid curve per network first, collect labels
       const baseY = padT + plotH;
+      const labelItems = [];
       nets.forEach((n, i) => {
         let idx = channels.indexOf(n.channel);
         if (idx < 0) {
-          // find nearest channel
           let best = 0, bestD = 9999;
           channels.forEach((c, ci) => { const d = Math.abs(c - n.channel); if (d < bestD) { bestD = d; best = ci; } });
           idx = best;
@@ -707,11 +721,73 @@
         const path = `M ${x1} ${baseY} C ${x1 + (cx - x1) * 0.45} ${baseY}, ${cx - (cx - x1) * 0.35} ${peakY}, ${cx} ${peakY} C ${cx + (x2 - cx) * 0.35} ${peakY}, ${x2 - (x2 - cx) * 0.45} ${baseY}, ${x2} ${baseY} Z`;
         svg += `<path d="${path}" fill="${color}" fill-opacity="${fillOpacity}" stroke="${color}" stroke-width="${strokeW}" />`;
 
-        // Stagger label Y slightly if multiple networks share same channel
-        const sameBefore = nets.slice(0, i).filter(o => o.channel === n.channel).length;
-        const labelY = Math.max(13, peakY - 6 - sameBefore * 13);
-        const label = `${n.ssid || '(Hidden)'} (${n.signal}%)${n.connected ? ' ★' : ''}`;
-        svg += `<text x="${cx}" y="${labelY}" fill="${color}" font-size="10.5" font-weight="700" text-anchor="middle">${escapeHtml(label)}</text>`;
+        const netName = n.ssid ? n.ssid : (n.bssid ? `(Hidden) [${n.bssid}]` : '(Hidden)');
+        const label = `${netName} (${n.signal}%)${n.connected ? ' ★' : ''}`;
+        labelItems.push({ cx, peakY, color, label, labelW: measureLabelWidth(label) });
+      });
+
+      // Place labels without overlapping (2D bounding-box collision resolution)
+      labelItems.sort((a, b) => a.peakY - b.peakY || a.cx - b.cx);
+      const placed = [];
+      const overlaps = (x, y, w) => {
+        const l = x - w / 2 - 3, r = x + w / 2 + 3, t = y - 11, b = y + 3;
+        return placed.some(p => !(r <= p.l || l >= p.r || b <= p.t || t >= p.b));
+      };
+
+      labelItems.forEach(item => {
+        const halfW = item.labelW / 2;
+        const clampX = x => Math.max(6 + halfW, Math.min(W - 6 - halfW, x));
+        const baseX = clampX(item.cx);
+        const idealY = item.peakY - 8;
+
+        const yCandidates = [];
+        for (let y = idealY; y >= 13; y -= 15) yCandidates.push(y);
+        for (let y = item.peakY + 15; y <= baseY - 6; y += 15) yCandidates.push(y);
+
+        let chosenX = baseX, chosenY = Math.max(13, idealY), found = false;
+        for (const y of yCandidates) {
+          if (!overlaps(baseX, y, item.labelW)) {
+            chosenX = baseX;
+            chosenY = y;
+            found = true;
+            break;
+          }
+        }
+
+        // Fallback: try horizontal offsets if vertical slots are all taken
+        if (!found) {
+          const stepX = Math.max(24, Math.round(halfW * 0.7));
+          outer:
+          for (let dx = stepX; dx <= W; dx += stepX) {
+            for (const dir of [-1, 1]) {
+              const tx = clampX(baseX + dir * dx);
+              for (const y of yCandidates) {
+                if (!overlaps(tx, y, item.labelW)) {
+                  chosenX = tx;
+                  chosenY = y;
+                  found = true;
+                  break outer;
+                }
+              }
+            }
+          }
+        }
+
+        placed.push({
+          l: chosenX - halfW - 3,
+          r: chosenX + halfW + 3,
+          t: chosenY - 11,
+          b: chosenY + 3,
+        });
+
+        // Draw subtle leader line if label moved away from its curve peak
+        if (Math.abs(chosenX - item.cx) > 12 || (item.peakY - chosenY) > 18 || chosenY > item.peakY) {
+          const targetY = chosenY > item.peakY ? chosenY - 11 : chosenY + 3;
+          svg += `<line x1="${item.cx}" y1="${item.peakY}" x2="${chosenX}" y2="${targetY}" stroke="${item.color}" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="2,2" />`;
+        }
+
+        svg += `<rect x="${chosenX - halfW}" y="${chosenY - 10.5}" width="${item.labelW}" height="13.5" rx="3" fill="#0f172a" fill-opacity="0.82" />`;
+        svg += `<text x="${chosenX}" y="${chosenY}" fill="${item.color}" font-size="10.5" font-weight="700" text-anchor="middle">${escapeHtml(item.label)}</text>`;
       });
 
       if (nets.length === 0) {

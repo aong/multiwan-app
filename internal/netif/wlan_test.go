@@ -27,3 +27,20 @@ func TestAnnotateConflicts(t *testing.T) {
 		t.Fatalf("expected 2.4GHz ch6 and ch8 to conflict")
 	}
 }
+
+func TestSameRouterVirtualAPNotConflict(t *testing.T) {
+	nets := []NearbyNetwork{
+		{SSID: "Aong 5G", BSSID: "c0:fd:84:e2:24:5c", Band: "5 GHz", Channel: 149, Signal: 60},
+		{SSID: "", BSSID: "c2:fd:84:e3:24:5c", Band: "5 GHz", Channel: 149, Signal: 80},
+		// Separate physical router on same channel must still conflict
+		{SSID: "Redmi_2.4G", BSSID: "28:d1:27:18:03:7e", Band: "2.4 GHz", Channel: 1, Signal: 93},
+		{SSID: "Redmi_2.4G_plus", BSSID: "58:ea:1f:40:43:0a", Band: "2.4 GHz", Channel: 1, Signal: 78},
+	}
+	res := AnnotateConflicts(nets)
+	if res[0].Conflict || res[1].Conflict {
+		t.Fatalf("expected same-router virtual/hidden BSSID NOT to conflict, got %+v / %+v", res[0], res[1])
+	}
+	if !res[2].Conflict || !res[3].Conflict {
+		t.Fatalf("expected different physical routers on ch1 to conflict")
+	}
+}

@@ -5,6 +5,7 @@ package tray
 import (
 	"runtime"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"multiwan/internal/ui"
@@ -63,6 +64,7 @@ var (
 	procGetCursorPos         = user32.NewProc("GetCursorPos")
 	procSetForegroundWindow  = user32.NewProc("SetForegroundWindow")
 	procDestroyWindow        = user32.NewProc("DestroyWindow")
+	procRegisterWindowMsgW   = user32.NewProc("RegisterWindowMessageW")
 	procShellNotifyIconW     = shell32.NewProc("Shell_NotifyIconW")
 	procGetModuleHandleW     = kernel32.NewProc("GetModuleHandleW")
 )
@@ -122,9 +124,11 @@ type Callbacks struct {
 }
 
 type Tray struct {
-	hwnd uintptr
-	nid  notifyIconDataW
-	cb   Callbacks
+	hwnd           uintptr
+	hIcon          uintptr
+	nid            notifyIconDataW
+	cb             Callbacks
+	taskbarCreated uint32
 }
 
 var activeTray *Tray
@@ -161,7 +165,12 @@ func Start(cb Callbacks) *Tray {
 
 		hInst, _, _ := procGetModuleHandleW.Call(0)
 		className, _ := syscall.UTF16PtrFromString("MultiWANTrayWindowClass")
+		tbMsgName, _ := syscall.UTF16PtrFromString("TaskbarCreated")
+		tbMsg, _, _ := procRegisterWindowMsgW.Call(uintptr(unsafe.Pointer(tbMsgName)))
+		t.taskbarCreated = uint32(tbMsg)
+
 		icon := loadCustomTrayIcon()
+		t.hIcon = icon
 
 		wc := wndClassExW{
 			cbSize:        uint32(unsafe.Sizeof(wndClassExW{})),
@@ -192,7 +201,14 @@ func Start(cb Callbacks) *Tray {
 		tipUTF16, _ := syscall.UTF16FromString("MultiWAN Personal (Dual Wi-Fi) — คลิกเปิดหน้าต่าง")
 		copy(t.nid.szTip[:], tipUTF16)
 
-		_, _, _ = procShellNotifyIconW.Call(nimAdd, uintptr(unsafe.Pointer(&t.nid)))
+		// Retry Shell_NotifyIconW in case Explorer shell is still initializing at Windows boot
+		for attempt := 0; attempt < 5; attempt++ {
+			ret, _, _ := procShellNotifyIconW.Call(nimAdd, uintptr(unsafe.Pointer(&t.nid)))
+			if ret != 0 {
+				break
+			}
+			time.Sleep(500 * time.Millisecond)
+		}
 		close(ready)
 
 		var m msg
@@ -205,6 +221,10 @@ func Start(cb Callbacks) *Tray {
 			_, _, _ = procDispatchMessageW.Call(uintptr(unsafe.Pointer(&m)))
 		}
 		_, _, _ = procShellNotifyIconW.Call(nimDelete, uintptr(unsafe.Pointer(&t.nid)))
+		if t.hIcon != 0 {
+			_, _, _ = procDestroyIcon.Call(t.hIcon)
+			t.hIcon = 0
+		}
 	}()
 
 	<-ready
@@ -242,6 +262,10 @@ func showMenu(hwnd uintptr) {
 }
 
 func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
+	if activeTray != nil && activeTray.taskbarCreated != 0 && message == activeTray.taskbarCreated {
+		_, _, _ = procShellNotifyIconW.Call(nimAdd, uintptr(unsafe.Pointer(&activeTray.nid)))
+		return 0
+	}
 	switch message {
 	case wmTrayCallback:
 		switch uint32(lParam) {
