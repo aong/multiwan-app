@@ -3,7 +3,7 @@
   "name": "MultiWAN Personal Companion",
   "short_name": "MultiWAN",
   "version": "1.2.0",
-  "description": "One-click Dual-WAN Proxy switcher (Smart Sticky & Turbo) for your main Edge/Chrome profile. Syncs bypass list from MultiWAN Personal.",
+  "description": "One-click Dual-WAN Proxy switcher (Smart Sticky & Turbo) for Edge/Chrome with auto bypass sync from MultiWAN Personal.",
   "permissions": [
     "proxy",
     "storage",
