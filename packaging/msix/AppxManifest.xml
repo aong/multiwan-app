@@ -5,16 +5,15 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap rescap">
 
-  <!-- Replace Identity Name & Publisher with the exact values from Microsoft Partner Center before Store submission -->
   <Identity
-    Name="Aong.MultiWANPersonal"
-    Publisher="CN=REPLACE-WITH-PARTNER-CENTER-PUBLISHER-ID"
+    Name="ArtCollex.MultiWANPersonal"
+    Publisher="CN=00FE69D1-0F28-493A-8393-D0D026C9702C"
     Version="1.2.0.0"
     ProcessorArchitecture="x64" />
 
   <Properties>
     <DisplayName>MultiWAN Personal</DisplayName>
-    <PublisherDisplayName>Aong</PublisherDisplayName>
+    <PublisherDisplayName>ArtCollex</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 

@@ -30,9 +30,9 @@ Copy-Item (Join-Path $PSScriptRoot "Assets\*.png") $assetsOut
 
 $manifest = Get-Content (Join-Path $PSScriptRoot "AppxManifest.xml") -Raw
 if ($Publisher -ne "") {
-  $manifest = $manifest -creplace 'Publisher="[^"]+"', ('Publisher="' + $Publisher + '"')
+  $manifest = $manifest -creplace '\bPublisher="[^"]+"', ('Publisher="' + $Publisher + '"')
 }
-$manifest = $manifest -creplace 'Version="[^"]+"', ('Version="' + $Version + '"')
+$manifest = $manifest -creplace '(?<!Min|Max)\bVersion="[^"]+"', ('Version="' + $Version + '"')
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText((Join-Path $stage "AppxManifest.xml"), $manifest, $utf8NoBom)
 
