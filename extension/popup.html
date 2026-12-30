@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>MultiWAN Personal</title>
+  <style>
+    :root {
+      --bg: #070c17;
+      --card: #0f172a;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 310px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      padding: 14px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    .status-pill {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.15);
+      color: var(--muted);
+    }
+    .status-pill.online { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
+    .status-pill.offline { background: rgba(239, 68, 68, 0.16); color: #f87171; }
+
+    .modes {
+      display: grid;
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+    .mode-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      color: var(--text);
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .mode-btn:hover { border-color: rgba(56, 189, 248, 0.45); }
+    .mode-btn.active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: rgba(56, 189, 248, 0.65);
+    }
+    .mode-btn.active-turbo {
+      background: rgba(34, 197, 94, 0.15);
+      border-color: rgba(34, 197, 94, 0.65);
+    }
+    .mode-title { font-size: 0.84rem; font-weight: 700; }
+    .mode-sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+    .telemetry {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 11px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 11px;
+    }
+    .metric-label { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; }
+    .metric-val { font-size: 0.92rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .bypass-note { font-size: 0.71rem; color: var(--muted); }
+    .open-btn {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .open-btn:hover { opacity: 0.92; }
+    .warn {
+      display: none;
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      font-size: 0.74rem;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">⚡ MultiWAN Personal</div>
+    <span id="statusPill" class="status-pill">Checking...</span>
+  </div>
+
+  <div id="offlineWarn" class="warn">
+    MultiWAN desktop app is not running. Browser proxy auto-reverted to Direct so your internet stays online.
+  </div>
+
+  <div class="modes">
+    <button class="mode-btn" id="btnOff" data-mode="off">
+      <div class="mode-title">⚪ Direct (Off)</div>
+      <div class="mode-sub">Normal browser connection (bypass MultiWAN)</div>
+    </button>
+    <button class="mode-btn" id="btnSmart" data-mode="smart">
+      <div class="mode-title">🧠 Smart Sticky (:8888)</div>
+      <div class="mode-sub">Recommended · Keeps logins &amp; banking stable</div>
+    </button>
+    <button class="mode-btn" id="btnTurbo" data-mode="turbo">
+      <div class="mode-title">⚡ Turbo Balance (:8889)</div>
+      <div class="mode-sub">Splits every connection across active WAN links</div>
+    </button>
+  </div>
+
+  <div class="telemetry">
+    <div>
+      <div class="metric-label">⬇️ Live Down</div>
+      <div class="metric-val" id="rxVal">0 B/s</div>
+    </div>
+    <div>
+      <div class="metric-label">⬆️ Live Up</div>
+      <div class="metric-val" id="txVal">0 B/s</div>
+    </div>
+    <div>
+      <div class="metric-label">🔌 Active WAN</div>
+      <div class="metric-val" id="wanVal">0 / 0</div>
+    </div>
+    <div>
+      <div class="metric-label">🛡️ Bypass Synced</div>
+      <div class="metric-val" id="bypassVal">0 domains</div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span class="bypass-note">No System Proxy touched</span>
+    <button class="open-btn" id="openAppBtn">Open App</button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

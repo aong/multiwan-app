@@ -9,14 +9,12 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	"multiwan/internal/config"
 )
 
-func exeDir() string {
-	exe, err := os.Executable()
-	if err != nil {
-		return "."
-	}
-	return filepath.Dir(exe)
+func dataDir() string {
+	return config.AppDataDir()
 }
 
 func findExecutable(candidates []string) string {
@@ -53,16 +51,21 @@ func findChrome() string {
 	})
 }
 
-// OpenAppWindow opens the MultiWAN dashboard in a standalone native-style Windows app window
-// (no address bar, no browser tabs) using Edge or Chrome App Mode.
+// OpenAppWindow opens (or reveals) the MultiWAN dashboard in a Native Win32 Frameless WebView2 window,
+// falling back to Edge/Chrome App Mode only if WebView2 runtime is unavailable.
 func OpenAppWindow(url string) error {
-	profileDir := filepath.Join(exeDir(), "ui-window-profile")
+	if ShowNativeWindow(url) {
+		return nil
+	}
+
+	profileDir := filepath.Join(dataDir(), "ui-window-profile")
 	args := []string{
 		"--app=" + url,
-		"--window-size=1020,780",
+		"--window-size=1100,800",
 		"--user-data-dir=" + profileDir,
 		"--no-first-run",
 		"--no-default-browser-check",
+		"--disable-extensions",
 		"--disable-features=msEdgeSidebarV2",
 	}
 
@@ -94,7 +97,7 @@ func LaunchDualWANChrome(proxyAddr string, bypassDomains []string) (string, erro
 		return "", fmt.Errorf("ไม่พบ Google Chrome หรือ Microsoft Edge ในเครื่อง")
 	}
 
-	profileDir := filepath.Join(exeDir(), "chrome-dualwan-profile")
+	profileDir := filepath.Join(dataDir(), "chrome-dualwan-profile")
 	bypassStr := strings.Join(bypassDomains, ";")
 	args := []string{
 		"--user-data-dir=" + profileDir,
@@ -120,7 +123,7 @@ func LaunchDualWANEdge(proxyAddr string, bypassDomains []string) (string, error)
 		return "", fmt.Errorf("ไม่พบ Microsoft Edge ในเครื่อง")
 	}
 
-	profileDir := filepath.Join(exeDir(), "edge-dualwan-profile")
+	profileDir := filepath.Join(dataDir(), "edge-dualwan-profile")
 	bypassStr := strings.Join(bypassDomains, ";")
 	args := []string{
 		"--user-data-dir=" + profileDir,

@@ -45,10 +45,14 @@ func main() {
 
 	dashboardURL := fmt.Sprintf("http://%s", *uiAddr)
 
-	// Single-instance check: if already running, just bring up the GUI window and exit
+	// Single-instance check: if already running, ask the running instance to reveal its window and exit
 	if isAlreadyRunning(dashboardURL) {
 		if !*noBrowser {
-			_ = launcher.OpenAppWindow(dashboardURL)
+			client := &http.Client{Timeout: 1 * time.Second}
+			resp, err := client.Post(dashboardURL+"/api/window/show", "application/json", nil)
+			if err == nil {
+				_ = resp.Body.Close()
+			}
 		}
 		return
 	}
@@ -98,7 +102,10 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		cfg := cfgStore.Get()
 		resp := map[string]any{
+			"version":            "1.2.0",
+			"dataDir":            config.AppDataDir(),
 			"mode":               bal.GetMode(),
+			"language":           cfg.Language,
 			"httpProxy":          *httpAddr,
 			"turboProxy":         *turboAddr,
 			"socks5Proxy":        *socksAddr,
@@ -172,7 +179,8 @@ func main() {
 			return
 		}
 		var body struct {
-			ShowVirtual *bool `json:"showVirtual"`
+			ShowVirtual *bool   `json:"showVirtual"`
+			Language    *string `json:"language"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -181,6 +189,9 @@ func main() {
 		_ = cfgStore.Update(func(c *config.AppConfig) {
 			if body.ShowVirtual != nil {
 				c.ShowVirtual = *body.ShowVirtual
+			}
+			if body.Language != nil {
+				c.Language = *body.Language
 			}
 		})
 		w.WriteHeader(http.StatusOK)
@@ -354,6 +365,77 @@ func main() {
 		_ = json.NewEncoder(w).Encode(map[string]any{"results": results})
 	})
 
+	mux.HandleFunc("/api/window/show", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		_ = launcher.OpenAppWindow(dashboardURL)
+		w.WriteHeader(http.StatusOK)
+	})
+
+	mux.HandleFunc("/api/window/frameless", func(w http.ResponseWriter, r *http.Request) {
+		ok := launcher.ApplyFrameless()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": ok})
+	})
+
+	mux.HandleFunc("/api/window/minimize", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		launcher.MinimizeUIWindow()
+		w.WriteHeader(http.StatusOK)
+	})
+
+	mux.HandleFunc("/api/window/toggle-maximize", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		maximized, _ := launcher.ToggleMaximizeUIWindow()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"maximized": maximized})
+	})
+
+	mux.HandleFunc("/api/window/close", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		launcher.CloseUIWindow()
+		w.WriteHeader(http.StatusOK)
+	})
+
+	mux.HandleFunc("/api/window/drag-start", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		ok := launcher.StartDragUIWindow()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": ok})
+	})
+
+	mux.HandleFunc("/api/window/drag-move", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		launcher.UpdateDragUIWindow()
+		w.WriteHeader(http.StatusOK)
+	})
+
+	mux.HandleFunc("/api/window/drag-end", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		launcher.EndDragUIWindow()
+		w.WriteHeader(http.StatusOK)
+	})
+
 	mux.HandleFunc("/api/shutdown", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -408,6 +490,7 @@ func main() {
 	}
 
 	sysproxy.Cleanup()
+	launcher.ShutdownUIWindow()
 	if trayIcon != nil {
 		trayIcon.Stop()
 	}

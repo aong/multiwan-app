@@ -19,8 +19,10 @@ A lightweight, zero-dependency Windows GUI app written in Go for combining and m
   - Optional **Windows System Proxy** toggle with 50+ curated default bypass domains (Antigravity/Google API, Claude, ChatGPT, Microsoft Store/UWP, Thai banks, LINE, Discord, Zoom) and automatic proxy restore on exit.
 - **Built-in Wi-Fi Channel Analyzer**
   - Live SVG spectrum graphs for **5 GHz** and **2.4 GHz** with automatic channel conflict detection.
-- **Native Windows GUI & System Tray**
-  - Runs without a console window (`-H windowsgui`), minimizes to the Windows System Tray, persists settings in `config.json`, and supports Windows Startup (`--minimized`).
+- **Native Windows Frameless GUI, 7 Languages & System Tray**
+  - Native Win32 Frameless WebView2 window (`-H windowsgui`), Dark NOC Telemetry dashboard with live 60s Throughput/Latency/Traffic-Share charts, 7 languages (`EN / TH / JA / DE / FR / ES / PT`), `%LOCALAPPDATA%\MultiWAN` storage, and Windows Startup (`--minimized`).
+- **Companion Browser Extension (`extension/`)**
+  - Official Manifest V3 extension for Microsoft Edge and Google Chrome — switch between Direct / Smart Sticky / Turbo right from your main browser profile without touching Windows System Proxy, with automatic bypass sync and fail-safe revert.
 
 ## Project Structure
 
@@ -55,5 +57,6 @@ go build -ldflags="-H windowsgui" -o multiwan.exe .
 ## Usage
 
 1. Double-click `multiwan.exe` to open the dashboard (or run `multiwan.exe --minimized` to start silently in the System Tray).
-2. Use **Launch Dual-WAN Chrome / Edge**, configure **IDM** with `127.0.0.1:8889`, or use **ZeroOmega** in your existing browser with `127.0.0.1:8888` / `8889`.
-3. Close the window (`X`) to keep running in the System Tray; click **Shutdown** or right-click the tray icon to exit and restore Windows proxy settings cleanly.
+2. **Main Browser (Recommended):** Load the companion extension from `extension/` in Edge (`edge://extensions`) or Chrome (`chrome://extensions`) with Developer Mode enabled — or install from Edge Add-ons once published.
+3. **IDM / Torrent:** Configure **IDM** with `127.0.0.1:8889` (Turbo Port) or SOCKS5 apps with `127.0.0.1:1080`.
+4. **MSIX Store Package:** Run `powershell -ExecutionPolicy Bypass -File packaging\msix\build-msix.ps1` to generate `dist\MultiWANPersonal_1.2.0.0_x64.msix`.

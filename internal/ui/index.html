@@ -1,328 +1,1562 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-  <title>MultiWAN Personal — Dual Wi-Fi Load Balancer</title>
+  <title>MultiWAN Personal — Network Telemetry & Load Balancer</title>
   <style>
     :root {
-      --bg: #0b1120;
-      --card: #111a2e;
-      --card-border: #1e2d4a;
-      --text: #e2e8f0;
+      --bg: #070c17;
+      --bg-elev: #0d1526;
+      --card: rgba(15, 23, 42, 0.84);
+      --card-solid: #0f172a;
+      --card-border: rgba(148, 163, 184, 0.14);
+      --card-border-hover: rgba(56, 189, 248, 0.42);
+      --text: #f1f5f9;
       --muted: #94a3b8;
+      --dim: #64748b;
       --accent: #38bdf8;
+      --accent-2: #818cf8;
       --green: #22c55e;
       --red: #ef4444;
       --amber: #f59e0b;
+      --radius: 14px;
     }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* Dark Sleek Scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #070c17; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.24); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.5); }
+
     body {
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      background: var(--bg);
+      background:
+        radial-gradient(900px 420px at 12% -10%, rgba(56, 189, 248, 0.12), transparent 60%),
+        radial-gradient(700px 380px at 88% -8%, rgba(129, 140, 248, 0.10), transparent 60%),
+        var(--bg);
       color: var(--text);
       min-height: 100vh;
-      padding: 24px;
+      line-height: 1.45;
     }
-    .container { max-width: 980px; margin: 0 auto; }
-    header {
+
+    /* Sticky Top Chrome */
+    .topbar-wrap {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(7, 12, 23, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 20px 0 20px;
+    }
+
+    .header-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 20px;
-    }
-    .title h1 { font-size: 1.45rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
-    .badge {
-      font-size: 0.72rem;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-weight: 600;
-      background: rgba(56, 189, 248, 0.15);
-      color: var(--accent);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-    }
-    .subtitle { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
-    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    button {
-      background: #1e293b;
-      color: var(--text);
-      border: 1px solid var(--card-border);
-      padding: 8px 14px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 0.86rem;
-      font-weight: 600;
-      transition: 0.15s;
-    }
-    button:hover { background: #26354d; border-color: var(--accent); }
-    button.primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
-    button.primary:hover { background: #0369a1; }
-    button.active-green { background: #16a34a; border-color: #22c55e; color: #fff; }
-    button.danger { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
-    button.danger:hover { background: rgba(239, 68, 68, 0.28); }
-
-    .grid-top {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px;
-      margin-bottom: 18px;
-    }
-    .stat-card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
-      padding: 16px;
-    }
-    .stat-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-    .stat-value { font-size: 1.55rem; font-weight: 700; margin-top: 6px; }
-    .stat-sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
-
-    .control-bar {
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 18px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 14px;
-    }
-    .mode-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .mode-btn.selected { background: rgba(56, 189, 248, 0.2); border-color: var(--accent); color: var(--accent); }
-
-    .proxy-info {
-      display: flex;
       gap: 10px;
       flex-wrap: wrap;
-      font-size: 0.82rem;
-      color: var(--muted);
+      padding-bottom: 12px;
+      user-select: none;
+      cursor: grab;
     }
-    .pill {
-      background: #0f172a;
-      border: 1px solid var(--card-border);
-      padding: 5px 10px;
-      border-radius: 6px;
-      font-family: Consolas, monospace;
-      color: #cbd5e1;
+    .header-row:active { cursor: grabbing; }
+    .header-row button, .header-row select { cursor: pointer; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
     }
 
-    .section-header {
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(129, 140, 248, 0.22));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.15);
+    }
+
+    .brand-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #86efac;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .brand-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .quick-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .lang-select {
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      outline: none;
+    }
+    .lang-select:hover, .lang-select:focus {
+      border-color: var(--card-border-hover);
+    }
+
+    .win-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: 4px;
+      padding-left: 8px;
+      border-left: 1px solid var(--card-border);
+    }
+    .win-btn {
+      width: 30px;
+      height: 28px;
+      padding: 0;
+      border-radius: 7px;
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      color: var(--muted);
+      display: inline-grid;
+      place-items: center;
+      font-size: 0.85rem;
+      line-height: 1;
+    }
+    .win-btn:hover {
+      background: rgba(51, 65, 85, 0.9);
+      color: var(--text);
+      border-color: rgba(148, 163, 184, 0.35);
+      transform: none;
+    }
+    .win-btn.win-close:hover {
+      background: rgba(239, 68, 68, 0.85);
+      border-color: rgba(248, 113, 113, 0.8);
+      color: #fff;
+    }
+
+    /* Buttons */
+    button {
+      background: rgba(30, 41, 59, 0.85);
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      padding: 7px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 600;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: var(--card-border-hover);
+      transform: translateY(-0.5px);
+    }
+    button.primary {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.22);
+    }
+    button.primary:hover {
+      background: linear-gradient(135deg, #0369a1, #0284c7);
+    }
+    button.active-green {
+      background: linear-gradient(135deg, #15803d, #16a34a);
+      border-color: rgba(34, 197, 94, 0.55);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(34, 197, 94, 0.2);
+    }
+    button.danger {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+    button.danger:hover {
+      background: rgba(239, 68, 68, 0.24);
+      border-color: rgba(239, 68, 68, 0.6);
+    }
+    button.sm {
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      border-radius: 7px;
+    }
+
+    /* Top Tab Navigation */
+    .tab-bar {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .tab-bar::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 8px 8px 0 0;
+      padding: 9px 15px;
+      color: var(--muted);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+    .tab-btn:hover {
+      background: rgba(30, 41, 59, 0.45);
+      color: var(--text);
+      transform: none;
+    }
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .tab-badge {
+      font-size: 0.7rem;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .tab-badge.ok { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
+    .tab-badge.warn { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+    .tab-badge.info { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+
+    /* Main Container */
+    .main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 18px 20px 28px 20px;
+    }
+
+    .tab-panel { display: none; animation: fadeIn 0.18s ease; }
+    .tab-panel.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 15px 16px;
+      box-shadow: 0 8px 24px rgba(2, 6, 23, 0.32);
+    }
+
+    .card-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
       margin-bottom: 12px;
     }
-    .section-header h2 { font-size: 1.05rem; }
-    label.checkbox { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); cursor: pointer; }
 
-    .if-list { display: grid; gap: 12px; }
+    .card-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 13px 15px;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--kpi-color, var(--accent)), transparent 85%);
+      opacity: 0.85;
+    }
+    .kpi-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 600;
+    }
+    .kpi-value {
+      font-size: 1.42rem;
+      font-weight: 700;
+      margin-top: 5px;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    /* Mode Bar */
+    .mode-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: #080e1c;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+      flex-wrap: wrap;
+    }
+    .seg-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .seg-btn:hover { color: var(--text); background: rgba(30, 41, 59, 0.5); transform: none; }
+    .seg-btn.selected {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.12);
+    }
+
+    .proxy-mini {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .pill {
+      background: #080e1c;
+      border: 1px solid var(--card-border);
+      padding: 4px 9px;
+      border-radius: 7px;
+      font-family: Consolas, monospace;
+      font-size: 0.76rem;
+      color: #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Telemetry Charts Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1.85fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .chart-box {
+      background: #080e1c;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 8px;
+      overflow: hidden;
+    }
+
+    .legend-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.76rem;
+      color: var(--muted);
+      align-items: center;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    /* Donut + Breakdown */
+    .donut-layout {
+      display: grid;
+      grid-template-columns: 124px 1fr;
+      gap: 14px;
+      align-items: center;
+    }
+    .share-list {
+      display: grid;
+      gap: 8px;
+    }
+    .share-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+    }
+    .share-name {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .share-val {
+      font-family: Consolas, monospace;
+      color: #cbd5e1;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* Bottom Telemetry Row */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 14px;
+    }
+
+    .wan-mini-list {
+      display: grid;
+      gap: 8px;
+    }
+    .wan-mini-item {
+      background: #080e1c;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .wan-mini-item.disabled { opacity: 0.5; }
+
+    /* WAN Tab */
+    .section-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    label.checkbox {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .if-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+      gap: 12px;
+    }
     .if-card {
       background: var(--card);
       border: 1px solid var(--card-border);
-      border-radius: 12px;
-      padding: 16px;
+      border-radius: var(--radius);
+      padding: 15px;
       display: grid;
       grid-template-columns: 1fr auto;
       gap: 14px;
       align-items: center;
+      transition: border-color 0.16s;
     }
-    .if-card.disabled { opacity: 0.55; }
-    .if-name { font-size: 1.05rem; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .if-card:hover { border-color: rgba(56, 189, 248, 0.3); }
+    .if-card.disabled { opacity: 0.52; }
+    .if-name {
+      font-size: 0.98rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
     .dot.up { background: var(--green); box-shadow: 0 0 8px var(--green); }
     .dot.down { background: var(--red); }
+
     .tag {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       padding: 2px 7px;
-      border-radius: 5px;
-      background: #1e293b;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.9);
       color: var(--muted);
+      font-weight: 600;
     }
     .tag.ok { background: rgba(34, 197, 94, 0.15); color: #4ade80; }
     .tag.err { background: rgba(239, 68, 68, 0.15); color: #f87171; }
-    .if-meta { font-size: 0.83rem; color: var(--muted); margin-top: 6px; display: flex; gap: 14px; flex-wrap: wrap; }
-    .if-stats { margin-top: 10px; display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.85rem; }
-    .bar-wrap { margin-top: 8px; height: 6px; background: #0f172a; border-radius: 4px; overflow: hidden; }
-    .bar-fill { height: 100%; background: linear-gradient(90deg, #0284c7, #38bdf8); width: 0%; transition: width 0.35s; }
+    .tag.wifi { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; }
 
-    .if-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; min-width: 170px; }
-    .weight-row { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); }
-    input[type="range"] { width: 95px; accent-color: var(--accent); }
+    .if-meta {
+      font-size: 0.79rem;
+      color: var(--muted);
+      margin-top: 6px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .if-stats {
+      margin-top: 8px;
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .bar-wrap {
+      margin-top: 9px;
+      height: 5px;
+      background: #080e1c;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #0284c7, #38bdf8, #818cf8);
+      width: 0%;
+      transition: width 0.35s ease;
+    }
+
+    .if-controls {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      min-width: 155px;
+    }
+    .weight-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    input[type="range"] { width: 88px; accent-color: var(--accent); cursor: pointer; }
+
+    .test-box {
+      margin-bottom: 14px;
+      background: #080e1c;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: Consolas, monospace;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      display: none;
+      white-space: pre-wrap;
+    }
+
+    /* Settings Tab */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .endpoint-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .endpoint-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: #080e1c;
+      border: 1px solid var(--card-border);
+      border-radius: 9px;
+      padding: 8px 11px;
+      font-size: 0.8rem;
+    }
+    .endpoint-code {
+      font-family: Consolas, monospace;
+      color: #7dd3fc;
+      font-weight: 600;
+    }
+    .tips-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .tip-card {
+      background: rgba(8, 14, 28, 0.75);
+      border: 1px solid var(--card-border);
+      border-radius: 11px;
+      padding: 12px 13px;
+      font-size: 0.79rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .tip-card b { color: var(--text); }
+
+    .about-card {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 14px;
+    }
+    .privacy-box {
+      background: rgba(34, 197, 94, 0.08);
+      border: 1px solid rgba(34, 197, 94, 0.28);
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-size: 0.78rem;
+      color: #bbf7d0;
+      line-height: 1.55;
+    }
+    .meta-kv {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 8px;
+      display: grid;
+      gap: 4px;
+    }
+    .meta-kv code {
+      color: #cbd5e1;
+      font-family: Consolas, monospace;
+      font-size: 0.74rem;
+    }
+
+    textarea {
+      width: 100%;
+      background: #080e1c;
+      color: #e2e8f0;
+      border: 1px solid var(--card-border);
+      border-radius: 9px;
+      padding: 10px;
+      font-family: Consolas, monospace;
+      font-size: 0.8rem;
+      resize: vertical;
+      outline: none;
+    }
+    textarea:focus { border-color: var(--accent); }
 
     .toast {
       position: fixed;
       bottom: 20px;
       right: 20px;
-      background: #1e293b;
-      border: 1px solid var(--accent);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.55);
       color: #fff;
       padding: 10px 16px;
-      border-radius: 8px;
-      font-size: 0.86rem;
-      display: none;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
-    }
-    .test-box {
-      margin-top: 16px;
-      background: #0f172a;
-      border: 1px solid var(--card-border);
       border-radius: 10px;
-      padding: 12px 14px;
-      font-family: Consolas, monospace;
-      font-size: 0.82rem;
-      color: #cbd5e1;
+      font-size: 0.83rem;
       display: none;
-      white-space: pre-wrap;
+      z-index: 60;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
     }
-    .note {
-      margin-top: 18px;
-      font-size: 0.82rem;
-      color: var(--muted);
-      line-height: 1.55;
-      background: rgba(15, 23, 42, 0.7);
-      border: 1px solid var(--card-border);
-      border-radius: 10px;
-      padding: 12px 14px;
+
+    @media (max-width: 920px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .charts-grid, .bottom-grid, .settings-grid, .tips-grid, .about-card { grid-template-columns: 1fr; }
+      .if-list { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      .donut-layout { grid-template-columns: 1fr; justify-items: center; }
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div class="title">
-        <h1>MultiWAN Personal <span class="badge">Local Proxy + Auto-Failover</span></h1>
-        <div class="subtitle">กระจายโหลดและสลับเน็ตอัตโนมัติสำหรับ Wi-Fi 2 เส้น / USB Tethering / LAN (ใช้ฟรี ไม่ต้องมี VPS)</div>
-      </div>
-      <div class="actions">
-        <button class="primary" onclick="launchChrome()">🚀 เปิด Chrome โหมด 2 เน็ต</button>
-        <button class="primary" onclick="launchEdge()">🌐 เปิด Edge โหมด 2 เน็ต</button>
-        <button id="autoStartBtn" onclick="toggleAutoStart()">🔁 เปิดอัตโนมัติ: ปิด</button>
-        <button onclick="refreshAdapters()">🔄 สแกนการ์ดเน็ต</button>
-        <button onclick="runMultiTest()">⚡ ทดสอบ 2 เส้น</button>
-        <button class="danger" onclick="shutdownApp()">⏻ ปิดแอป & คืนค่าเน็ต</button>
-      </div>
-    </header>
-
-    <div class="grid-top">
-      <div class="stat-card">
-        <div class="stat-label">ความเร็วดาวน์โหลดรวม (Live)</div>
-        <div class="stat-value" id="totalRxSpeed">0 KB/s</div>
-        <div class="stat-sub" id="totalRxBytes">รวมทั้งหมด: 0 MB</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">ความเร็วอัปโหลดรวม (Live)</div>
-        <div class="stat-value" id="totalTxSpeed">0 KB/s</div>
-        <div class="stat-sub" id="totalTxBytes">รวมทั้งหมด: 0 MB</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">การ์ดเน็ตที่พร้อมใช้งาน</div>
-        <div class="stat-value" id="activeIfCount">0 / 0</div>
-        <div class="stat-sub" id="activeConnCount">การเชื่อมต่อที่วิ่งอยู่: 0</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Windows System Proxy</div>
-        <div style="margin-top:10px">
-          <button id="sysProxyBtn" class="primary" style="width:100%" onclick="toggleSysProxy()">เปิดใช้งานทั้งเครื่อง</button>
+  <div class="topbar-wrap">
+    <div class="topbar-inner">
+      <div class="header-row" id="dragHeader" data-i18n-title="dragHint">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path d="M4 16L9 11L13 15L20 7" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="20" cy="7" r="2.2" fill="#22c55e"/>
+              <path d="M4 20H20" stroke="#818cf8" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">
+              MultiWAN Personal
+              <span class="live-pill"><span class="live-dot"></span><span id="lastSync">LIVE</span></span>
+            </div>
+            <div class="brand-sub" data-i18n="brandSub">Local Multi-WAN Proxy · Auto-Failover · Live Network Telemetry</div>
+          </div>
         </div>
-        <div class="stat-sub" id="sysProxyHint">ปิดอยู่ (ตั้งค่าในแอปเองหรือกดเปิด)</div>
-      </div>
-    </div>
-
-    <div class="control-bar">
-      <div class="mode-group">
-        <span style="font-size:0.86rem;color:var(--muted)">โหมดทำงาน:</span>
-        <button id="modeSmart" class="mode-btn" onclick="setMode('smart')">🧠 Smart Sticky (แนะนำ · เว็บล็อกอินไม่พัง)</button>
-        <button id="modeBalance" class="mode-btn" onclick="setMode('balance')">⚡ Turbo Balance (สลับทุกท่อ)</button>
-        <button id="modeFailover" class="mode-btn" onclick="setMode('failover')">🛡️ Failover (หลัก + สำรอง)</button>
-      </div>
-      <div class="proxy-info">
-        <span class="pill">HTTP (Smart): <b id="httpAddr">127.0.0.1:8888</b></span>
-        <span class="pill">Turbo (IDM): <b id="turboAddr">127.0.0.1:8889</b></span>
-        <span class="pill">SOCKS5: <b id="socksAddr">127.0.0.1:1080</b></span>
-      </div>
-    </div>
-
-    <div class="section-header">
-      <h2>รายการการ์ดเน็ตเวิร์กในเครื่อง <span id="lastSync" style="font-size:0.78rem;font-weight:400;color:var(--muted);margin-left:8px"></span></h2>
-      <label class="checkbox">
-        <input type="checkbox" id="showVirtual" onchange="toggleShowVirtual()" />
-        แสดงการ์ดจำลอง / VPN (WSL, McAfee_VPN ฯลฯ)
-      </label>
-    </div>
-
-    <div class="if-list" id="ifList"></div>
-    <div class="test-box" id="testBox"></div>
-
-    <div class="stat-card" style="margin-top:18px">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
-        <div>
-          <b style="font-size:0.98rem">📡 Wi-Fi Channel Analyzer (กราฟตรวจคลื่นชนกันในบ้าน)</b>
-          <div style="font-size:0.8rem;color:var(--muted);margin-top:2px">สีฟ้า/เขียว = โล่งไม่ชนใคร · <span style="color:#f87171;font-weight:600">สีแดง = คลื่นชนกัน!</span> (กดสแกนเมื่ออยากเช็ก เพื่อไม่ให้กวนค่า Ping)</div>
-        </div>
-        <button class="primary" onclick="scanWiFiChannels()">📡 สแกนคลื่น Wi-Fi</button>
-      </div>
-      <div id="wifiAlerts" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:8px;font-size:0.83rem;line-height:1.5"></div>
-      <div style="display:grid;gap:14px">
-        <div>
-          <div style="font-size:0.82rem;color:var(--muted);margin-bottom:4px"><b>ย่าน 5 GHz</b> (โซน 36–48 · โซน 149–161 · ช่องเดี่ยว 165)</div>
-          <div id="chart5g" style="background:#0f172a;border:1px solid var(--card-border);border-radius:10px;padding:8px;overflow-x:auto"></div>
-        </div>
-        <div>
-          <div style="font-size:0.82rem;color:var(--muted);margin-bottom:4px"><b>ย่าน 2.4 GHz</b> (แนะนำแยกใช้เฉพาะช่อง 1, 6, 11)</div>
-          <div id="chart24g" style="background:#0f172a;border:1px solid var(--card-border);border-radius:10px;padding:8px;overflow-x:auto"></div>
+        <div class="quick-actions">
+          <button class="primary" onclick="launchChrome()" data-i18n="btnChrome">🚀 Dual-WAN Chrome</button>
+          <button class="primary" onclick="launchEdge()" data-i18n="btnEdge">🌐 Dual-WAN Edge</button>
+          <button class="danger" onclick="shutdownApp()" data-i18n="btnQuit">⏻ Exit</button>
+          <div class="win-controls">
+            <button class="win-btn" onclick="winMinimize()" data-i18n-title="tipMinimize" aria-label="Minimize">
+              <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2 6H10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </button>
+            <button class="win-btn" id="winMaxBtn" onclick="winToggleMax()" data-i18n-title="tipMaximize" aria-label="Maximize">
+              <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1.2" stroke="currentColor" stroke-width="1.4"/></svg>
+            </button>
+            <button class="win-btn win-close" onclick="winClose()" data-i18n-title="tipClose" aria-label="Close">
+              <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </button>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="stat-card" style="margin-top:18px">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
-        <div>
-          <b style="font-size:0.95rem">🛡️ รายการโดเมนยกเว้น Proxy (Bypass List)</b>
-          <div style="font-size:0.8rem;color:var(--muted);margin-top:2px">โดเมนเหล่านี้จะวิ่งออกเน็ตตรง ไม่ผ่าน Proxy (Antigravity, Claude, Microsoft Store, ธนาคาร, LINE, Discord) — บันทึกอัตโนมัติใน <code>config.json</code></div>
-        </div>
-        <div style="display:flex;gap:8px">
-          <button onclick="toggleBypassEditor()">✏️ แก้ไขรายการ (<span id="bypassCount">0</span>)</button>
-          <button onclick="resetBypass()">↩️ คืนค่าเริ่มต้น</button>
-        </div>
-      </div>
-      <div id="bypassEditor" style="display:none;margin-top:10px">
-        <textarea id="bypassText" rows="6" style="width:100%;background:#0f172a;color:#e2e8f0;border:1px solid var(--card-border);border-radius:8px;padding:10px;font-family:Consolas,monospace;font-size:0.82rem;resize:vertical"></textarea>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
-          <span style="font-size:0.78rem;color:var(--muted)">ใส่ 1 โดเมนต่อ 1 บรรทัด เช่น <code>*.example.com</code></span>
-          <button class="primary" onclick="saveBypass()">💾 บันทึกรายการ Bypass</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="note">
-      <b>💡 วิธีใช้งานที่ปลอดภัย 100% (ไร้บั๊กกับ Antigravity / Claude / Microsoft Store):</b><br/>
-      1. <b>แนะนำสุด:</b> กดปุ่ม <b>"🚀 เปิด Chrome โหมด 2 เน็ต (ปลอดภัย)"</b> ด้านบน — จะเปิดหน้าต่าง Chrome แยกที่วิ่ง 2 เน็ตให้ทันทีโดย <b>ไม่ต้องเปิด System Proxy ทั้งเครื่อง</b> (แอปอื่นในเครื่องไม่โดนผลกระทบเลย)<br/>
-      2. <b>สายโหลดไฟล์ IDM:</b> เอา <code>127.0.0.1:8889</code> (พอร์ต Turbo) ไปกรอกใน IDM เพื่อให้โหลดไฟล์บวกความเร็ว 2 เส้นเต็มสปีด<br/>
-      3. <b>System Tray:</b> กดกากบาท (X) ปิดหน้าต่างนี้ได้ แอปจะพับลงไปทำงานเงียบๆ ที่มุมขวาล่าง (คลิกขวาที่ไอคอนเพื่อเปิดหน้าต่างหรือปิดแอปอย่างปลอดภัยครับ)
+      <nav class="tab-bar" role="tablist">
+        <button class="tab-btn active" data-tab="dashboard" onclick="switchTab('dashboard')">
+          <span data-i18n="tabDashboard">📊 Dashboard</span>
+        </button>
+        <button class="tab-btn" data-tab="wan" onclick="switchTab('wan')">
+          <span data-i18n="tabWan">🔌 WAN Interfaces</span>
+          <span class="tab-badge ok" id="tabWanBadge">0/0</span>
+        </button>
+        <button class="tab-btn" data-tab="wifi" onclick="switchTab('wifi')">
+          <span data-i18n="tabWifi">📡 Wi-Fi Analyzer</span>
+          <span class="tab-badge" id="tabWifiBadge">...</span>
+        </button>
+        <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">
+          <span data-i18n="tabSettings">⚙️ Settings &amp; Proxy</span>
+          <span class="tab-badge info" id="tabProxyBadge">OFF</span>
+        </button>
+      </nav>
     </div>
   </div>
+
+  <main class="main">
+    <!-- ==================== TAB 1: DASHBOARD ==================== -->
+    <section id="panel-dashboard" class="tab-panel active">
+      <div class="kpi-grid">
+        <div class="kpi-card" style="--kpi-color:#38bdf8">
+          <div class="kpi-label" data-i18n="kpiDown">⬇️ Total Download (Live)</div>
+          <div class="kpi-value" id="totalRxSpeed">0 B/s</div>
+          <div class="kpi-sub" id="totalRxBytes">Total: 0 B</div>
+        </div>
+        <div class="kpi-card" style="--kpi-color:#a78bfa">
+          <div class="kpi-label" data-i18n="kpiUp">⬆️ Total Upload (Live)</div>
+          <div class="kpi-value" id="totalTxSpeed">0 B/s</div>
+          <div class="kpi-sub" id="totalTxBytes">Total: 0 B</div>
+        </div>
+        <div class="kpi-card" style="--kpi-color:#22c55e">
+          <div class="kpi-label" data-i18n="kpiActiveWan">🔌 Active WAN Links</div>
+          <div class="kpi-value" id="activeIfCount">0 / 0</div>
+          <div class="kpi-sub" id="activeConnCount">Active: 0 Conns</div>
+        </div>
+        <div class="kpi-card" style="--kpi-color:#f59e0b">
+          <div class="kpi-label" data-i18n="kpiSysProxy">🌐 Windows System Proxy</div>
+          <div style="margin-top:8px">
+            <button id="sysProxyBtnDash" class="primary sm" style="width:100%;justify-content:center" onclick="toggleSysProxy()">Enable System-Wide</button>
+          </div>
+          <div class="kpi-sub" id="sysProxyHintDash">Off (Safe for all apps)</div>
+        </div>
+      </div>
+
+      <div class="card mode-bar">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span style="font-size:0.78rem;color:var(--muted);font-weight:600" data-i18n="modeLabel">Routing Mode:</span>
+          <div class="segmented">
+            <button id="modeSmart" class="seg-btn" onclick="setMode('smart')">🧠 Smart Sticky</button>
+            <button id="modeBalance" class="seg-btn" onclick="setMode('balance')">⚡ Turbo Balance</button>
+            <button id="modeFailover" class="seg-btn" onclick="setMode('failover')">🛡️ Failover</button>
+          </div>
+        </div>
+        <div class="proxy-mini">
+          <span class="pill">Smart: <b id="httpAddrMini">127.0.0.1:8888</b></span>
+          <span class="pill">IDM Turbo: <b id="turboAddrMini">127.0.0.1:8889</b></span>
+          <span class="pill">SOCKS5: <b id="socksAddrMini">127.0.0.1:1080</b></span>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title" data-i18n="chartThroughputTitle">📈 Live Throughput (Last 60s)</div>
+              <div class="card-sub" data-i18n="chartThroughputSub">Real-time transfer speed across MultiWAN Local Proxy</div>
+            </div>
+            <div class="legend-row">
+              <span class="legend-item"><span class="swatch" style="background:#38bdf8"></span><span data-i18n="lblDownload">Download</span> (<b id="peakRxLabel">Peak 0 B/s</b>)</span>
+              <span class="legend-item"><span class="swatch" style="background:#a78bfa"></span><span data-i18n="lblUpload">Upload</span></span>
+            </div>
+          </div>
+          <div class="chart-box" id="throughputChart"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title" data-i18n="chartShareTitle">🍩 Traffic Share</div>
+              <div class="card-sub" data-i18n="chartShareSub">Cumulative data routed per interface</div>
+            </div>
+          </div>
+          <div class="donut-layout">
+            <div id="shareDonut"></div>
+            <div class="share-list" id="shareList"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title" data-i18n="chartLatencyTitle">⚡ Live Latency (Ping ms per Link)</div>
+              <div class="card-sub" data-i18n="chartLatencySub">Connection stability over the last 60 seconds</div>
+            </div>
+            <div class="legend-row" id="latencyLegend"></div>
+          </div>
+          <div class="chart-box" id="latencyChart"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title" data-i18n="quickWanTitle">🛰️ Quick WAN Status</div>
+              <div class="card-sub" data-i18n="quickWanSub">Toggle links or open full weight controls</div>
+            </div>
+            <button class="sm" onclick="switchTab('wan')" data-i18n="btnManageAll">Manage All →</button>
+          </div>
+          <div class="wan-mini-list" id="wanMiniList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: WAN INTERFACES ==================== -->
+    <section id="panel-wan" class="tab-panel">
+      <div class="section-toolbar">
+        <div>
+          <h2 style="font-size:1.05rem" data-i18n="wanPageTitle">🔌 Network Interfaces (WAN)</h2>
+          <div style="font-size:0.78rem;color:var(--muted);margin-top:2px" data-i18n="wanPageSub">Enable/disable links and adjust Weight (1–10) to control traffic distribution ratio</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <label class="checkbox">
+            <input type="checkbox" id="showVirtual" onchange="toggleShowVirtual()" />
+            <span data-i18n="chkVirtual">Show Virtual / VPN Adapters</span>
+          </label>
+          <button onclick="refreshAdapters()" data-i18n="btnScanAdapters">🔄 Scan Adapters</button>
+          <button class="primary" onclick="runMultiTest()" data-i18n="btnMultiTest">⚡ Test Dual-WAN (6 Conns)</button>
+        </div>
+      </div>
+
+      <div class="test-box" id="testBox"></div>
+      <div class="if-list" id="ifList"></div>
+    </section>
+
+    <!-- ==================== TAB 3: WIFI ANALYZER ==================== -->
+    <section id="panel-wifi" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title" style="font-size:1rem" data-i18n="wifiPageTitle">📡 Wi-Fi Channel Analyzer</div>
+            <div class="card-sub" data-i18n="wifiPageSub">Blue/Green = Clear · Red = Channel Overlap (same-router virtual BSSIDs automatically ignored)</div>
+          </div>
+          <button class="primary" onclick="scanWiFiChannels()" data-i18n="btnScanWifi">📡 Scan Wi-Fi</button>
+        </div>
+        <div id="wifiAlerts" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:9px;font-size:0.82rem;line-height:1.5"></div>
+        <div style="display:grid;gap:14px">
+          <div>
+            <div style="font-size:0.8rem;color:var(--muted);margin-bottom:5px" data-i18n="band5Label"><b>5 GHz Band</b> (36–48 · 149–161 · Standalone 165)</div>
+            <div id="chart5g" class="chart-box" style="overflow-x:auto"></div>
+          </div>
+          <div>
+            <div style="font-size:0.8rem;color:var(--muted);margin-bottom:5px" data-i18n="band24Label"><b>2.4 GHz Band</b> (Recommended non-overlapping channels: 1, 6, 11)</div>
+            <div id="chart24g" class="chart-box" style="overflow-x:auto"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: SETTINGS & PROXY ==================== -->
+    <section id="panel-settings" class="tab-panel">
+      <div class="settings-grid">
+        <div class="card">
+          <div class="card-title" data-i18n="sysSettingsTitle">🖥️ Windows System Settings</div>
+          <div class="card-sub" style="margin-bottom:12px" data-i18n="sysSettingsSub">Control startup behavior and system-wide proxy routing</div>
+          <div style="display:grid;gap:10px">
+            <div style="background:#080e1c;border:1px solid var(--card-border);border-radius:10px;padding:11px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <div>
+                <div style="font-size:0.84rem;font-weight:700" data-i18n="sysProxyLabel">Windows System Proxy</div>
+                <div id="sysProxyHint" style="font-size:0.75rem;color:var(--muted)">Off</div>
+              </div>
+              <button id="sysProxyBtn" class="primary sm" onclick="toggleSysProxy()">Enable</button>
+            </div>
+            <div style="background:#080e1c;border:1px solid var(--card-border);border-radius:10px;padding:11px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <div>
+                <div style="font-size:0.84rem;font-weight:700" data-i18n="autoStartLabel">Start with Windows</div>
+                <div style="font-size:0.75rem;color:var(--muted)" data-i18n="autoStartSub">Launch silently in System Tray (--minimized)</div>
+              </div>
+              <button id="autoStartBtn" class="sm" onclick="toggleAutoStart()">🔁 Auto-Start: OFF</button>
+            </div>
+            <div style="background:#080e1c;border:1px solid var(--card-border);border-radius:10px;padding:11px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <div>
+                <div style="font-size:0.84rem;font-weight:700" data-i18n="langLabel">🌐 Language / ภาษา</div>
+                <div style="font-size:0.75rem;color:var(--muted)" data-i18n="langSub">Saved automatically to config.json</div>
+              </div>
+              <select id="langSelect" class="lang-select" onchange="changeLanguage(this.value)" aria-label="Language">
+                <option value="en">🌐 English (EN)</option>
+                <option value="th">🇹🇭 ภาษาไทย (TH)</option>
+                <option value="ja">🇯🇵 日本語 (JA)</option>
+                <option value="de">🇩🇪 Deutsch (DE)</option>
+                <option value="fr">🇫🇷 Français (FR)</option>
+                <option value="es">🇪🇸 Español (ES)</option>
+                <option value="pt">🇧🇷 Português (PT)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" data-i18n="endpointsTitle">🔌 Local Proxy Endpoints</div>
+          <div class="card-sub" data-i18n="endpointsSub">Copy addresses for IDM, ZeroOmega, or SOCKS5-capable apps</div>
+          <div class="endpoint-list">
+            <div class="endpoint-row">
+              <div><b>HTTP/HTTPS (Smart Sticky)</b><div style="font-size:0.72rem;color:var(--muted)" data-i18n="epSmartSub">Best for browsers (keeps logins/banking stable)</div></div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="endpoint-code" id="httpAddr">127.0.0.1:8888</span>
+                <button class="sm" onclick="copyText(document.getElementById('httpAddr').textContent)" data-i18n="btnCopy">📋 Copy</button>
+              </div>
+            </div>
+            <div class="endpoint-row">
+              <div><b>Turbo HTTP/HTTPS (Per-Conn)</b><div style="font-size:0.72rem;color:var(--muted)" data-i18n="epTurboSub">Best for IDM &amp; multi-connection downloads</div></div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="endpoint-code" id="turboAddr">127.0.0.1:8889</span>
+                <button class="sm" onclick="copyText(document.getElementById('turboAddr').textContent)" data-i18n="btnCopy">📋 Copy</button>
+              </div>
+            </div>
+            <div class="endpoint-row">
+              <div><b>SOCKS5 Proxy</b><div style="font-size:0.72rem;color:var(--muted)" data-i18n="epSocksSub">Best for Torrent clients &amp; SOCKS5 apps</div></div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="endpoint-code" id="socksAddr">127.0.0.1:1080</span>
+                <button class="sm" onclick="copyText(document.getElementById('socksAddr').textContent)" data-i18n="btnCopy">📋 Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title" data-i18n="bypassTitle">🛡️ Proxy Bypass List</div>
+            <div class="card-sub" data-i18n="bypassSub">Domains routed directly without proxy (AI tools, Microsoft Store, Banks, Chat)</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="sm" onclick="toggleBypassEditor()"><span data-i18n="btnEditBypass">✏️ Edit List</span> (<span id="bypassCount">0</span>)</button>
+            <button class="sm" onclick="resetBypass()" data-i18n="btnResetBypass">↩️ Reset Defaults</button>
+          </div>
+        </div>
+        <div id="bypassEditor" style="display:none;margin-top:8px">
+          <textarea id="bypassText" rows="7"></textarea>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap;gap:8px">
+            <span style="font-size:0.76rem;color:var(--muted)" data-i18n="bypassHint">One domain per line, e.g. *.example.com</span>
+            <button class="primary sm" onclick="saveBypass()" data-i18n="btnSaveBypass">💾 Save Bypass List</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tips-grid">
+        <div class="tip-card" data-i18n-html="tip1"></div>
+        <div class="tip-card" data-i18n-html="tip2"></div>
+        <div class="tip-card" data-i18n-html="tip3"></div>
+      </div>
+
+      <div class="card about-card">
+        <div>
+          <div class="card-title" data-i18n="aboutTitle">ℹ️ About MultiWAN Personal</div>
+          <div class="card-sub" style="margin-top:4px;line-height:1.55" data-i18n="aboutDesc">
+            Local Multi-WAN HTTP/HTTPS/SOCKS5 proxy load balancer, auto-failover monitor, and Wi-Fi channel analyzer. Designed for browsers, multi-connection downloaders (IDM), and link stability—not a cloud VPN or single-socket UDP game booster.
+          </div>
+          <div class="meta-kv">
+            <div><span data-i18n="lblVersion">Version:</span> <code id="appVersion">1.2.0</code></div>
+            <div><span data-i18n="lblDataDir">Data Folder:</span> <code id="appDataDir">%LOCALAPPDATA%\MultiWAN</code></div>
+          </div>
+        </div>
+        <div class="privacy-box">
+          <b data-i18n="privacyTitle">🔒 Privacy Policy (100% Local)</b><br/>
+          <span data-i18n="privacyDesc">MultiWAN Personal runs entirely on your Windows PC. Zero telemetry, zero analytics, zero cloud accounts, and zero third-party proxy servers. All configuration and Wi-Fi scan results stay strictly on your device.</span>
+        </div>
+      </div>
+    </section>
+  </main>
 
   <div class="toast" id="toast"></div>
 
   <script>
+    const I18N = {
+      en: {
+        brandSub: 'Local Multi-WAN Proxy · Auto-Failover · Live Network Telemetry',
+        dragHint: 'Drag to move window · Double-click to maximize',
+        btnChrome: '🚀 Dual-WAN Chrome', btnEdge: '🌐 Dual-WAN Edge', btnQuit: '⏻ Exit',
+        tipMinimize: 'Minimize to Taskbar', tipMaximize: 'Maximize / Restore', tipClose: 'Hide to System Tray',
+        tabDashboard: '📊 Dashboard', tabWan: '🔌 WAN Interfaces', tabWifi: '📡 Wi-Fi Analyzer', tabSettings: '⚙️ Settings & Proxy',
+        kpiDown: '⬇️ Total Download (Live)', kpiUp: '⬆️ Total Upload (Live)', kpiActiveWan: '🔌 Active WAN Links', kpiSysProxy: '🌐 Windows System Proxy',
+        modeLabel: 'Routing Mode:', chartThroughputTitle: '📈 Live Throughput (Last 60s)', chartThroughputSub: 'Real-time transfer speed across MultiWAN Local Proxy',
+        lblDownload: 'Download', lblUpload: 'Upload', chartShareTitle: '🍩 Traffic Share', chartShareSub: 'Cumulative data routed per interface',
+        chartLatencyTitle: '⚡ Live Latency (Ping ms per Link)', chartLatencySub: 'Connection stability over the last 60 seconds',
+        quickWanTitle: '🛰️ Quick WAN Status', quickWanSub: 'Toggle links or open full weight controls', btnManageAll: 'Manage All →',
+        wanPageTitle: '🔌 Network Interfaces (WAN)', wanPageSub: 'Enable/disable links and adjust Weight (1–10) to control traffic distribution ratio',
+        chkVirtual: 'Show Virtual / VPN Adapters', btnScanAdapters: '🔄 Scan Adapters', btnMultiTest: '⚡ Test Dual-WAN (6 Conns)',
+        wifiPageTitle: '📡 Wi-Fi Channel Analyzer', wifiPageSub: 'Blue/Green = Clear · Red = Channel Overlap (same-router virtual BSSIDs automatically ignored)',
+        btnScanWifi: '📡 Scan Wi-Fi', band5Label: '5 GHz Band (Zones 36–48 · 149–161 · Standalone 165)', band24Label: '2.4 GHz Band (Recommended channels: 1, 6, 11)',
+        sysSettingsTitle: '🖥️ Windows System Settings', sysSettingsSub: 'Control startup behavior and system-wide proxy routing',
+        sysProxyLabel: 'Windows System Proxy', autoStartLabel: 'Start with Windows', autoStartSub: 'Launch silently in System Tray (--minimized)',
+        langLabel: '🌐 Display Language', langSub: 'Saved automatically to config.json',
+        endpointsTitle: '🔌 Local Proxy Endpoints', endpointsSub: 'Copy addresses for IDM, ZeroOmega, or SOCKS5-capable apps',
+        epSmartSub: 'Best for browsers (keeps logins/banking stable)', epTurboSub: 'Best for IDM & multi-connection downloads', epSocksSub: 'Best for Torrent clients & SOCKS5 apps',
+        btnCopy: '📋 Copy', bypassTitle: '🛡️ Proxy Bypass List', bypassSub: 'Domains routed directly without proxy (AI tools, Microsoft Store, Banks, Chat)',
+        btnEditBypass: '✏️ Edit List', btnResetBypass: '↩️ Reset Defaults', bypassHint: 'One domain per line, e.g. *.example.com', btnSaveBypass: '💾 Save Bypass List',
+        tip1: '<b>1. Safest Mode (Recommended)</b><br/>Click <b>🚀 Dual-WAN Chrome</b> or <b>🌐 Edge</b> above to launch an isolated dual-WAN browser without changing Windows System Proxy.',
+        tip2: '<b>2. Full-Speed Downloads (IDM)</b><br/>Set <code>127.0.0.1:8889</code> (Turbo Port) in IDM to split download chunks across multiple connections simultaneously.',
+        tip3: '<b>3. Silent System Tray</b><br/>Click <b>×</b> to hide to the System Tray while keeping live telemetry running. Right-click the tray icon to reopen or exit cleanly.',
+        aboutTitle: 'ℹ️ About MultiWAN Personal',
+        aboutDesc: 'Local Multi-WAN HTTP/HTTPS/SOCKS5 proxy load balancer, auto-failover monitor, and Wi-Fi channel analyzer. Built for browsers, multi-connection downloaders (IDM), and link stability — not a cloud VPN or single-socket UDP game booster.',
+        lblVersion: 'Version:', lblDataDir: 'Data Folder:',
+        privacyTitle: '🔒 Privacy Policy (100% Local)',
+        privacyDesc: 'MultiWAN Personal runs 100% locally on your Windows PC. Zero telemetry, zero analytics, zero cloud accounts, and zero third-party servers. All settings and Wi-Fi scan data remain strictly on your device.',
+        // Dynamic strings
+        totalPrefix: 'Total: ', activeConns: 'Active: {n} Conns', linksUnit: 'links',
+        sysOnBtn: '✅ Enabled (Click to Turn Off)', sysOffBtn: 'Enable System-Wide',
+        sysOnHint: 'Windows traffic is routed via MultiWAN', sysOffHint: 'Off (Recommended: use Dual-WAN Chrome/Edge)',
+        sysDashOn: '✅ System Proxy ON', sysDashOff: 'Enable System-Wide',
+        sysDashOnHint: 'Chrome / Edge / Windows via Proxy', sysDashOffHint: 'Off (Safe for all apps)',
+        autoOn: '🔁 Auto-Start: ON', autoOff: '🔁 Auto-Start: OFF',
+        donutTotal: 'Total', donutWait: 'Awaiting Traffic', noActiveIf: 'No active network adapters',
+        noVisibleIf: 'No connected adapters found. Try enabling "Show Virtual / VPN Adapters" or scan again.',
+        onBtn: 'Active (ON)', offBtn: 'Disabled (OFF)', weightLbl: 'Weight:',
+        connsLbl: 'Connections:', totalConnsLbl: 'total',
+        wifiScanning5: 'Scanning 5 GHz spectrum...', wifiScanning24: 'Scanning 2.4 GHz spectrum...',
+        wifiScanErr: 'Wi-Fi scan failed', wifiNoSignal: 'No networks detected on this band',
+        wifiClear: '✅ <b>All clear! No Wi-Fi channel conflicts detected.</b> Your channels are cleanly separated.',
+        wifiConflictHeader: '⚠️ <b>Wi-Fi channel overlap detected (shown in red):</b><br/>',
+        wifiConflictsWith: 'overlaps with:', wifiBadgeConflict: '{n} overlap',
+        toastCopied: 'Copied ', toastMode: 'Switched mode to ', toastWeight: 'Set weight {name} = {w}',
+        toastAutoOn: 'Auto-Start enabled (starts minimized in System Tray)', toastAutoOff: 'Auto-Start disabled',
+        toastSysOn: 'Windows System Proxy enabled', toastSysOff: 'Windows System Proxy disabled',
+        toastScan: 'Scanning network adapters & probing latency...',
+        toastBypassSaved: 'Bypass list saved to config.json', toastBypassReset: 'Bypass list restored to defaults',
+        confirmResetBypass: 'Restore default Bypass List (AI, Microsoft Store, Banks, Chat)?',
+        confirmQuit: 'Exit MultiWAN and restore Windows proxy settings to normal?',
+        testRunning: 'Running 6 parallel connections through MultiWAN Proxy...',
+        testHeader: '6-Connection Parallel Test Results:\n', testVia: 'via:', testTime: 'latency:',
+        shutdownDone: '✅ MultiWAN stopped and Windows Proxy restored cleanly',
+        shutdownSub: 'You can close this window now.'
+      },
+      th: {
+        brandSub: 'Local Multi-WAN Proxy · Auto-Failover · Live Network Telemetry',
+        dragHint: 'ลากเพื่อย้ายหน้าต่าง · ดับเบิลคลิกเพื่อขยายเต็มจอ',
+        btnChrome: '🚀 Chrome 2 เน็ต', btnEdge: '🌐 Edge 2 เน็ต', btnQuit: '⏻ ปิดแอป',
+        tipMinimize: 'ย่อลง Taskbar', tipMaximize: 'ขยายเต็มจอ / คืนขนาด', tipClose: 'พับทำงานต่อใน System Tray',
+        tabDashboard: '📊 Dashboard', tabWan: '🔌 การ์ดเน็ต (WAN)', tabWifi: '📡 Wi-Fi Analyzer', tabSettings: '⚙️ ตั้งค่า & Proxy',
+        kpiDown: '⬇️ ดาวน์โหลดรวม (Live)', kpiUp: '⬆️ อัปโหลดรวม (Live)', kpiActiveWan: '🔌 การ์ดเน็ตพร้อมใช้', kpiSysProxy: '🌐 Windows System Proxy',
+        modeLabel: 'โหมดกระจายเน็ต:', chartThroughputTitle: '📈 Live Throughput (60 วินาทีล่าสุด)', chartThroughputSub: 'ความเร็วรับ-ส่งข้อมูลจริงผ่าน MultiWAN Proxy แบบ Real-time',
+        lblDownload: 'ดาวน์โหลด', lblUpload: 'อัปโหลด', chartShareTitle: '🍩 สัดส่วนการใช้งาน (Traffic Share)', chartShareSub: 'ปริมาณข้อมูลสะสมที่วิ่งผ่านแต่ละเส้น',
+        chartLatencyTitle: '⚡ Live Latency (Ping ms แยกตามเส้น)', chartLatencySub: 'ตรวจสอบความนิ่งของแต่ละการ์ดเน็ตย้อนหลัง 60 วินาที',
+        quickWanTitle: '🛰️ สถานะเส้นเน็ตด่วน', quickWanSub: 'สลับเปิด/ปิด หรือเข้าหน้าจัดการน้ำหนัก', btnManageAll: 'จัดการทั้งหมด →',
+        wanPageTitle: '🔌 การ์ดเน็ตเวิร์กในเครื่อง (WAN)', wanPageSub: 'เลือกเปิด/ปิด และปรับสัดส่วน Weight (1–10) เพื่อกำหนดความถี่ในการกระจายโหลด',
+        chkVirtual: 'แสดงการ์ดจำลอง / VPN', btnScanAdapters: '🔄 สแกนการ์ดเน็ต', btnMultiTest: '⚡ ทดสอบ 2 เส้น (6 ท่อ)',
+        wifiPageTitle: '📡 Wi-Fi Channel Analyzer (ตรวจคลื่นชนกันในบ้าน)', wifiPageSub: 'สีฟ้า/เขียว = โล่ง · สีแดง = คลื่นชนกัน (ตัด Virtual/Hidden BSSID เครื่องเดียวกันออกอัตโนมัติ)',
+        btnScanWifi: '📡 สแกนคลื่น Wi-Fi', band5Label: 'ย่าน 5 GHz (โซน 36–48 · โซน 149–161 · ช่องเดี่ยว 165)', band24Label: 'ย่าน 2.4 GHz (แนะนำแยกใช้เฉพาะช่อง 1, 6, 11)',
+        sysSettingsTitle: '🖥️ การตั้งค่าระบบ Windows', sysSettingsSub: 'ควบคุมการเปิดอัตโนมัติและการส่งทราฟฟิกทั้งเครื่องผ่าน Proxy',
+        sysProxyLabel: 'Windows System Proxy', autoStartLabel: 'เปิดอัตโนมัติตอนเปิดเครื่อง', autoStartSub: 'เริ่มทำงานเงียบๆ ใน System Tray (--minimized)',
+        langLabel: '🌐 ภาษาที่แสดงผล (Language)', langSub: 'บันทึกอัตโนมัติใน config.json',
+        endpointsTitle: '🔌 พอร์ต Local Proxy', endpointsSub: 'คัดลอกไปกรอกใน IDM, ZeroOmega หรือโปรแกรมที่รองรับ SOCKS5',
+        epSmartSub: 'เหมาะกับ Browser ทั่วไป เว็บล็อกอินไม่หลุด', epTurboSub: 'เหมาะกับ IDM / โหลดไฟล์หลายท่อบวกสปีด', epSocksSub: 'เหมาะกับโปรแกรม Torrent / SOCKS5',
+        btnCopy: '📋 คัดลอก', bypassTitle: '🛡️ รายการโดเมนยกเว้น Proxy (Bypass List)', bypassSub: 'โดเมนเหล่านี้จะวิ่งออกเน็ตตรง ไม่ผ่าน Proxy (AI, Microsoft Store, ธนาคาร, แชท)',
+        btnEditBypass: '✏️ แก้ไขรายการ', btnResetBypass: '↩️ คืนค่าเริ่มต้น', bypassHint: 'ใส่ 1 โดเมนต่อ 1 บรรทัด เช่น *.example.com', btnSaveBypass: '💾 บันทึกรายการ Bypass',
+        tip1: '<b>1. ใช้งานปลอดภัยสุด (แนะนำ)</b><br/>กดปุ่ม <b>🚀 Chrome 2 เน็ต</b> หรือ <b>🌐 Edge 2 เน็ต</b> ด้านบน — เปิดเบราว์เซอร์แยกโปรไฟล์วิ่ง 2 เน็ตทันทีโดยไม่ต้องเปิด System Proxy ทั้งเครื่อง',
+        tip2: '<b>2. โหลดไฟล์เต็มสปีดด้วย IDM</b><br/>นำ <code>127.0.0.1:8889</code> (พอร์ต Turbo) ไปกรอกใน Proxy ของ IDM เพื่อให้แต่ละท่อดาวน์โหลดวิ่งสลับ 2 เส้นบวกความเร็วกัน',
+        tip3: '<b>3. ทำงานเงียบๆ ใน System Tray</b><br/>กดปุ่ม <b>×</b> เพื่อพับหน้าต่างลงมุมขวาล่างได้ กราฟและ Proxy จะยังทำงานต่อเนื่อง คลิกขวาไอคอนเพื่อเปิดหรือปิดแอปได้ทันที',
+        aboutTitle: 'ℹ️ เกี่ยวกับ MultiWAN Personal',
+        aboutDesc: 'โปรแกรมกระจายโหลด Local Proxy (HTTP/HTTPS/SOCKS5), สลับเน็ตสำรองอัตโนมัติ และตรวจคลื่น Wi-Fi ในบ้าน เหมาะกับ Browser, IDM และความเสถียรของเน็ต — ไม่ใช่ VPN และไม่รวมความเร็วเกม UDP',
+        lblVersion: 'เวอร์ชัน:', lblDataDir: 'โฟลเดอร์ข้อมูล:',
+        privacyTitle: '🔒 นโยบายความเป็นส่วนตัว (Local 100%)',
+        privacyDesc: 'MultiWAN Personal ทำงานในเครื่อง Windows ของคุณ 100% ไม่มีการเก็บข้อมูล Telemetry ไม่ส่งข้อมูลออกคลาวด์ ไม่ต้องล็อกอิน และไม่ผ่านเซิร์ฟเวอร์บุคคลที่สาม',
+        totalPrefix: 'สะสม: ', activeConns: 'ท่อที่วิ่งอยู่: {n} Conns', linksUnit: 'เส้น',
+        sysOnBtn: '✅ เปิดใช้งานอยู่ (กดปิด)', sysOffBtn: 'เปิดใช้งานทั้งเครื่อง',
+        sysOnHint: 'ระบบ Windows กำลังวิ่งผ่าน MultiWAN', sysOffHint: 'ปิดอยู่ (แนะนำใช้ปุ่ม Chrome/Edge 2 เน็ตแทน)',
+        sysDashOn: '✅ เปิดทั้งเครื่องอยู่', sysDashOff: 'เปิดใช้งานทั้งเครื่อง',
+        sysDashOnHint: 'Chrome / Edge / Windows ผ่าน Proxy', sysDashOffHint: 'ปิดอยู่ (ปลอดภัยกับทุกแอป)',
+        autoOn: '🔁 เปิดอัตโนมัติ: เปิดอยู่', autoOff: '🔁 เปิดอัตโนมัติ: ปิดอยู่',
+        donutTotal: 'รวมทั้งหมด', donutWait: 'รอ Traffic', noActiveIf: 'ยังไม่มีการ์ดเน็ตที่เปิดใช้งาน',
+        noVisibleIf: 'ไม่พบการ์ดเน็ตเวิร์กที่เชื่อมต่ออยู่ ลองติ๊ก "แสดงการ์ดจำลอง / VPN" หรือกดสแกนใหม่',
+        onBtn: 'ใช้งานอยู่ (ON)', offBtn: 'ปิดใช้งาน (OFF)', weightLbl: 'น้ำหนัก:',
+        connsLbl: 'การเชื่อมต่อ:', totalConnsLbl: 'สะสม',
+        wifiScanning5: 'กำลังสแกนคลื่น 5 GHz...', wifiScanning24: 'กำลังสแกนคลื่น 2.4 GHz...',
+        wifiScanErr: 'สแกนไม่สำเร็จ', wifiNoSignal: 'ไม่พบสัญญาณในย่านนี้',
+        wifiClear: '✅ <b>เยี่ยมมาก! ไม่พบคลื่น Wi-Fi ชนกันในบ้านตอนนี้</b> ทุกช่องสัญญาณแยกกันโล่งเรียบร้อยครับ',
+        wifiConflictHeader: '⚠️ <b>พบคลื่น Wi-Fi ชนกัน (แสดงสีแดงบนกราฟ):</b><br/>',
+        wifiConflictsWith: 'ชนกับ:', wifiBadgeConflict: '{n} ชน',
+        toastCopied: 'คัดลอกแล้ว: ', toastMode: 'เปลี่ยนโหมดเป็น ', toastWeight: 'ตั้งน้ำหนัก {name} = {w}',
+        toastAutoOn: 'เปิด Auto-Start ตอนเปิดเครื่องแล้ว (ซ่อนใน System Tray)', toastAutoOff: 'ปิด Auto-Start ตอนเปิดเครื่องแล้ว',
+        toastSysOn: 'เปิด Windows System Proxy แล้ว', toastSysOff: 'ปิด Windows System Proxy แล้ว',
+        toastScan: 'กำลังสแกนการ์ดเน็ตและเช็กปิง...',
+        toastBypassSaved: 'บันทึกรายการ Bypass ลง config.json แล้ว', toastBypassReset: 'คืนค่ารายการ Bypass เริ่มต้นแล้ว',
+        confirmResetBypass: 'คืนค่ารายการ Bypass กลับเป็นค่าเริ่มต้นใช่ไหมครับ?',
+        confirmQuit: 'ปิดแอป MultiWAN และคืนค่าเน็ต Windows กลับเป็นปกติใช่ไหมครับ?',
+        testRunning: 'กำลังยิงทดสอบ 6 การเชื่อมต่อพร้อมกันผ่าน Proxy...',
+        testHeader: 'ผลทดสอบยิง 6 ท่อพร้อมกัน:\n', testVia: 'ผ่านการ์ด:', testTime: 'เวลา:',
+        shutdownDone: '✅ ปิดแอป MultiWAN และคืนค่า Windows Proxy เรียบร้อยแล้ว',
+        shutdownSub: 'คุณสามารถปิดหน้าต่างนี้ได้เลยครับ'
+      },
+      ja: {
+        brandSub: 'ローカル Multi-WAN プロキシ · 自動フェイルオーバー · リアルタイム計測',
+        dragHint: 'ドラッグで移動 · ダブルクリックで最大化',
+        btnChrome: '🚀 Chrome (2回線)', btnEdge: '🌐 Edge (2回線)', btnQuit: '⏻ 終了',
+        tipMinimize: '最小化', tipMaximize: '最大化 / 元に戻す', tipClose: 'タスクトレイに収納',
+        tabDashboard: '📊 ダッシュボード', tabWan: '🔌 回線 (WAN)', tabWifi: '📡 Wi-Fi 分析', tabSettings: '⚙️ 設定 & プロキシ',
+        kpiDown: '⬇️ 合計ダウンロード (Live)', kpiUp: '⬆️ 合計アップロード (Live)', kpiActiveWan: '🔌 有効なWAN回線', kpiSysProxy: '🌐 Windows システムプロキシ',
+        modeLabel: 'ルーティング方式:', chartThroughputTitle: '📈 リアルタイム通信速度 (直近60秒)', chartThroughputSub: 'MultiWAN ローカルプロキシ経由の実測スループット',
+        lblDownload: 'ダウンロード', lblUpload: 'アップロード', chartShareTitle: '🍩 トラフィック比率', chartShareSub: '各インターフェースの累計データ割合',
+        chartLatencyTitle: '⚡ リアルタイム遅延 (Ping ms)', chartLatencySub: '過去60秒間の各回線の安定性',
+        quickWanTitle: '🛰️ 回線クイック状態', quickWanSub: '回線のON/OFFや重み設定へ', btnManageAll: 'すべて管理 →',
+        wanPageTitle: '🔌 ネットワークインターフェース (WAN)', wanPageSub: '各回線の有効/無効と負荷分散の重み (1–10) を調整します',
+        chkVirtual: '仮想 / VPN アダプターを表示', btnScanAdapters: '🔄 回線を再スキャン', btnMultiTest: '⚡ 2回線テスト (6並列)',
+        wifiPageTitle: '📡 Wi-Fi チャンネルアナライザー', wifiPageSub: '青/緑 = 空き · 赤 = チャンネル干渉（同一ルーターの仮想BSSIDは自動除外）',
+        btnScanWifi: '📡 Wi-Fi スキャン', band5Label: '5 GHz 帯 (36–48 · 149–161 · 単独 165)', band24Label: '2.4 GHz 帯 (推奨チャンネル: 1, 6, 11)',
+        sysSettingsTitle: '🖥️ Windows システム設定', sysSettingsSub: '自動起動とシステム全体のプロキシ設定',
+        sysProxyLabel: 'Windows システムプロキシ', autoStartLabel: 'Windows 起動時に自動起動', autoStartSub: 'タスクトレイに最小化して起動 (--minimized)',
+        langLabel: '🌐 表示言語 (Language)', langSub: 'config.json に自動保存されます',
+        endpointsTitle: '🔌 ローカルプロキシポート', endpointsSub: 'IDM・ZeroOmega・SOCKS5対応アプリにコピーして使用',
+        epSmartSub: 'ブラウザ向け（ログイン・銀行サイトが安定）', epTurboSub: 'IDM・マルチスレッド高速ダウンロード向け', epSocksSub: 'Torrent・SOCKS5対応アプリ向け',
+        btnCopy: '📋 コピー', bypassTitle: '🛡️ プロキシ除外リスト (Bypass)', bypassSub: 'プロキシを経由せず直接通信するドメイン（AI・Store・銀行・チャット）',
+        btnEditBypass: '✏️ 編集', btnResetBypass: '↩️ 初期化', bypassHint: '1行に1ドメイン入力 (例: *.example.com)', btnSaveBypass: '💾 保存',
+        tip1: '<b>1. 最も安全な使い方（推奨）</b><br/>上の <b>🚀 Chrome (2回線)</b> または <b>🌐 Edge</b> を使うと、Windows全体の設定を変えずに2回線ブラウザを起動できます。',
+        tip2: '<b>2. IDM で高速ダウンロード</b><br/>IDM のプロキシに <code>127.0.0.1:8889</code> を設定すると複数回線へ並列分散されます。',
+        tip3: '<b>3. タスクトレイ常駐</b><br/><b>×</b> を押すとトレイに収納され監視を継続します。トレイアイコン右クリックで再表示・完全終了できます。',
+        aboutTitle: 'ℹ️ MultiWAN Personal について',
+        aboutDesc: 'ローカル HTTP/HTTPS/SOCKS5 負荷分散プロキシ、自動フェイルオーバー、Wi-Fi 干渉分析ツール。ブラウザ・IDM向けであり、クラウドVPNやUDPゲームブースターではありません。',
+        lblVersion: 'バージョン:', lblDataDir: 'データフォルダ:',
+        privacyTitle: '🔒 プライバシーポリシー (100% ローカル)',
+        privacyDesc: '本アプリはPC内で完結します。テレメトリ送信、解析、外部サーバー通信、アカウント登録は一切ありません。',
+        totalPrefix: '累計: ', activeConns: '接続中: {n} 本', linksUnit: '回線',
+        sysOnBtn: '✅ 有効中 (クリックでOFF)', sysOffBtn: 'システム全体で有効化',
+        sysOnHint: 'Windows全体の通信が MultiWAN 経由です', sysOffHint: 'オフ（専用Chrome/Edgeボタン推奨）',
+        sysDashOn: '✅ システムプロキシ ON', sysDashOff: 'システム全体で有効化',
+        sysDashOnHint: 'Windows全体がプロキシ経由', sysDashOffHint: 'オフ（他アプリに影響なし）',
+        autoOn: '🔁 自動起動: ON', autoOff: '🔁 自動起動: OFF',
+        donutTotal: '合計', donutWait: '通信待機中', noActiveIf: '有効な回線がありません',
+        noVisibleIf: '接続中のアダプターが見つかりません。',
+        onBtn: '有効 (ON)', offBtn: '無効 (OFF)', weightLbl: '重み:',
+        connsLbl: '接続数:', totalConnsLbl: '累計',
+        wifiScanning5: '5 GHz 帯をスキャン中...', wifiScanning24: '2.4 GHz 帯をスキャン中...',
+        wifiScanErr: 'スキャンに失敗しました', wifiNoSignal: 'この帯域に信号はありません',
+        wifiClear: '✅ <b>良好です！Wi-Fi チャンネルの干渉は検出されませんでした。</b>',
+        wifiConflictHeader: '⚠️ <b>チャンネル干渉を検出しました（赤色表示）:</b><br/>',
+        wifiConflictsWith: '干渉相手:', wifiBadgeConflict: '{n} 干渉',
+        toastCopied: 'コピーしました: ', toastMode: 'モード変更: ', toastWeight: '{name} の重みを {w} に設定',
+        toastAutoOn: '自動起動を有効にしました', toastAutoOff: '自動起動を無効にしました',
+        toastSysOn: 'システムプロキシを有効にしました', toastSysOff: 'システムプロキシを無効にしました',
+        toastScan: 'アダプターとPingを再計測中...',
+        toastBypassSaved: '除外リストを保存しました', toastBypassReset: '除外リストを初期化しました',
+        confirmResetBypass: '除外リストを初期値に戻しますか？',
+        confirmQuit: 'MultiWAN を終了し、Windows プロキシ設定を元に戻しますか？',
+        testRunning: '6並列接続でテストを実行中...',
+        testHeader: '6並列接続テスト結果:\n', testVia: '経由:', testTime: '応答:',
+        shutdownDone: '✅ MultiWAN を終了し、プロキシ設定を復元しました',
+        shutdownSub: 'このウィンドウを閉じることができます。'
+      },
+      de: {
+        brandSub: 'Lokaler Multi-WAN-Proxy · Auto-Failover · Live-Telemetrie',
+        dragHint: 'Ziehen zum Verschieben · Doppelklick zum Maximieren',
+        btnChrome: '🚀 Dual-WAN Chrome', btnEdge: '🌐 Dual-WAN Edge', btnQuit: '⏻ Beenden',
+        tipMinimize: 'Minimieren', tipMaximize: 'Maximieren / Wiederherstellen', tipClose: 'In den System-Tray minimieren',
+        tabDashboard: '📊 Dashboard', tabWan: '🔌 WAN-Adapter', tabWifi: '📡 WLAN-Analyzer', tabSettings: '⚙️ Einstellungen & Proxy',
+        kpiDown: '⬇️ Download Gesamt (Live)', kpiUp: '⬆️ Upload Gesamt (Live)', kpiActiveWan: '🔌 Aktive WAN-Leitungen', kpiSysProxy: '🌐 Windows-Systemproxy',
+        modeLabel: 'Routing-Modus:', chartThroughputTitle: '📈 Live-Durchsatz (Letzte 60s)', chartThroughputSub: 'Echtzeit-Geschwindigkeit über den lokalen MultiWAN-Proxy',
+        lblDownload: 'Download', lblUpload: 'Upload', chartShareTitle: '🍩 Traffic-Anteil', chartShareSub: 'Kumulierte Datenmenge pro Leitung',
+        chartLatencyTitle: '⚡ Live-Latenz (Ping ms pro Leitung)', chartLatencySub: 'Verbindungsstabilität der letzten 60 Sekunden',
+        quickWanTitle: '🛰️ Schnellübersicht WAN', quickWanSub: 'Leitungen umschalten oder Gewichtung anpassen', btnManageAll: 'Alle verwalten →',
+        wanPageTitle: '🔌 Netzwerkadapter (WAN)', wanPageSub: 'Leitungen aktivieren/deaktivieren und Gewichtung (1–10) festlegen',
+        chkVirtual: 'Virtuelle / VPN-Adapter anzeigen', btnScanAdapters: '🔄 Adapter scannen', btnMultiTest: '⚡ Dual-WAN testen (6 Verb.)',
+        wifiPageTitle: '📡 WLAN-Kanal-Analyzer', wifiPageSub: 'Blau/Grün = Frei · Rot = Kanalüberlappung (virtuelle BSSIDs desselben Routers ignoriert)',
+        btnScanWifi: '📡 WLAN scannen', band5Label: '5-GHz-Band (36–48 · 149–161 · Einzeln 165)', band24Label: '2,4-GHz-Band (Empfohlene Kanäle: 1, 6, 11)',
+        sysSettingsTitle: '🖥️ Windows-Systemeinstellungen', sysSettingsSub: 'Autostart und systemweites Proxy-Routing verwalten',
+        sysProxyLabel: 'Windows-Systemproxy', autoStartLabel: 'Mit Windows starten', autoStartSub: 'Lautlos im System-Tray starten (--minimized)',
+        langLabel: '🌐 Anzeigesprache (Language)', langSub: 'Wird automatisch in config.json gespeichert',
+        endpointsTitle: '🔌 Lokale Proxy-Ports', endpointsSub: 'Adressen für IDM, ZeroOmega oder SOCKS5-Apps kopieren',
+        epSmartSub: 'Optimal für Browser (Logins & Banking stabil)', epTurboSub: 'Optimal für IDM & Multi-Verbindungs-Downloads', epSocksSub: 'Optimal für Torrent- & SOCKS5-Clients',
+        btnCopy: '📋 Kopieren', bypassTitle: '🛡️ Proxy-Ausnahmeliste (Bypass)', bypassSub: 'Domains direkt ohne Proxy verbinden (KI-Tools, Store, Banken, Chat)',
+        btnEditBypass: '✏️ Bearbeiten', btnResetBypass: '↩️ Standard', bypassHint: 'Eine Domain pro Zeile, z. B. *.example.com', btnSaveBypass: '💾 Speichern',
+        tip1: '<b>1. Sicherster Modus (Empfohlen)</b><br/>Starten Sie <b>🚀 Dual-WAN Chrome</b> oder <b>🌐 Edge</b> isoliert, ohne den Windows-Systemproxy zu ändern.',
+        tip2: '<b>2. Maximaler Speed mit IDM</b><br/>Tragen Sie <code>127.0.0.1:8889</code> in IDM ein, um Downloads auf alle Leitungen aufzuteilen.',
+        tip3: '<b>3. Hintergrundbetrieb im Tray</b><br/><b>×</b> blendet das Fenster in den System-Tray aus. Rechtsklick auf das Symbol zum Öffnen oder Beenden.',
+        aboutTitle: 'ℹ️ Über MultiWAN Personal',
+        aboutDesc: 'Lokaler Multi-WAN HTTP/HTTPS/SOCKS5 Load-Balancer, Auto-Failover und WLAN-Kanal-Analyzer. Für Browser & Downloads — kein Cloud-VPN oder UDP-Game-Booster.',
+        lblVersion: 'Version:', lblDataDir: 'Datenordner:',
+        privacyTitle: '🔒 Datenschutz (100% Lokal)',
+        privacyDesc: 'MultiWAN Personal läuft vollständig lokal auf Ihrem PC. Keine Telemetrie, keine Analyse, keine Cloud-Server.',
+        totalPrefix: 'Gesamt: ', activeConns: 'Aktiv: {n} Verb.', linksUnit: 'Leitungen',
+        sysOnBtn: '✅ Aktiv (Klicken zum Deaktivieren)', sysOffBtn: 'Systemweit aktivieren',
+        sysOnHint: 'Windows-Traffic läuft über MultiWAN', sysOffHint: 'Aus (Empfohlen: Dual-WAN Chrome/Edge)',
+        sysDashOn: '✅ Systemproxy AN', sysDashOff: 'Systemweit aktivieren',
+        sysDashOnHint: 'Windows über Proxy aktiv', sysDashOffHint: 'Aus (Sicher für alle Apps)',
+        autoOn: '🔁 Autostart: AN', autoOff: '🔁 Autostart: AUS',
+        donutTotal: 'Gesamt', donutWait: 'Warte auf Daten', noActiveIf: 'Keine aktiven Adapter',
+        noVisibleIf: 'Keine verbundenen Netzwerkadapter gefunden.',
+        onBtn: 'Aktiv (AN)', offBtn: 'Inaktiv (AUS)', weightLbl: 'Gewicht:',
+        connsLbl: 'Verbindungen:', totalConnsLbl: 'gesamt',
+        wifiScanning5: 'Scanne 5-GHz-Band...', wifiScanning24: 'Scanne 2,4-GHz-Band...',
+        wifiScanErr: 'WLAN-Scan fehlgeschlagen', wifiNoSignal: 'Keine Netzwerke in diesem Band',
+        wifiClear: '✅ <b>Alles frei! Keine WLAN-Kanalkonflikte erkannt.</b>',
+        wifiConflictHeader: '⚠️ <b>WLAN-Kanalüberlappung erkannt (rot markiert):</b><br/>',
+        wifiConflictsWith: 'überlappt mit:', wifiBadgeConflict: '{n} Konflikte',
+        toastCopied: 'Kopiert: ', toastMode: 'Modus gewechselt: ', toastWeight: 'Gewicht {name} = {w}',
+        toastAutoOn: 'Autostart aktiviert', toastAutoOff: 'Autostart deaktiviert',
+        toastSysOn: 'Windows-Systemproxy aktiviert', toastSysOff: 'Windows-Systemproxy deaktiviert',
+        toastScan: 'Scanne Netzwerkadapter & Ping...',
+        toastBypassSaved: 'Bypass-Liste gespeichert', toastBypassReset: 'Standard-Bypass-Liste wiederhergestellt',
+        confirmResetBypass: 'Standard-Bypass-Liste wiederherstellen?',
+        confirmQuit: 'MultiWAN beenden und Windows-Proxy zurücksetzen?',
+        testRunning: 'Teste 6 parallele Verbindungen über den Proxy...',
+        testHeader: 'Ergebnisse (6 parallele Verbindungen):\n', testVia: 'über:', testTime: 'Latenz:',
+        shutdownDone: '✅ MultiWAN beendet & Windows-Proxy wiederhergestellt',
+        shutdownSub: 'Sie können dieses Fenster jetzt schließen.'
+      },
+      fr: {
+        brandSub: 'Proxy Multi-WAN Local · Basculement Auto · Télémétrie Live',
+        dragHint: 'Glisser pour déplacer · Double-clic pour agrandir',
+        btnChrome: '🚀 Chrome Dual-WAN', btnEdge: '🌐 Edge Dual-WAN', btnQuit: '⏻ Quitter',
+        tipMinimize: 'Réduire', tipMaximize: 'Agrandir / Restaurer', tipClose: 'Masquer dans la barre système',
+        tabDashboard: '📊 Tableau de bord', tabWan: '🔌 Interfaces WAN', tabWifi: '📡 Analyseur Wi-Fi', tabSettings: '⚙️ Paramètres & Proxy',
+        kpiDown: '⬇️ Téléchargement Total (Live)', kpiUp: '⬆️ Envoi Total (Live)', kpiActiveWan: '🔌 Liens WAN Actifs', kpiSysProxy: '🌐 Proxy Système Windows',
+        modeLabel: 'Mode de routage :', chartThroughputTitle: '📈 Débit en Direct (60 dernières s)', chartThroughputSub: 'Vitesse réelle via le proxy local MultiWAN',
+        lblDownload: 'Téléchargement', lblUpload: 'Envoi', chartShareTitle: '🍩 Répartition du Trafic', chartShareSub: 'Volume cumulé par interface',
+        chartLatencyTitle: '⚡ Latence Live (Ping ms par lien)', chartLatencySub: 'Stabilité des connexions sur 60 secondes',
+        quickWanTitle: '🛰️ État Rapide WAN', quickWanSub: 'Activer/désactiver ou gérer les poids', btnManageAll: 'Tout gérer →',
+        wanPageTitle: '🔌 Interfaces Réseau (WAN)', wanPageSub: 'Activez/désactivez les liens et ajustez le poids (1–10)',
+        chkVirtual: 'Afficher adaptateurs Virtuels / VPN', btnScanAdapters: '🔄 Scanner', btnMultiTest: '⚡ Tester Dual-WAN (6 Conn.)',
+        wifiPageTitle: '📡 Analyseur de Canaux Wi-Fi', wifiPageSub: 'Bleu/Vert = Libre · Rouge = Conflit (BSSID virtuels du même routeur ignorés)',
+        btnScanWifi: '📡 Scanner Wi-Fi', band5Label: 'Bande 5 GHz (36–48 · 149–161 · Isolé 165)', band24Label: 'Bande 2,4 GHz (Canaux recommandés : 1, 6, 11)',
+        sysSettingsTitle: '🖥️ Paramètres Windows', sysSettingsSub: 'Démarrage automatique et proxy système',
+        sysProxyLabel: 'Proxy Système Windows', autoStartLabel: 'Lancer avec Windows', autoStartSub: 'Démarrer discrètement dans la barre système',
+        langLabel: '🌐 Langue d’affichage (Language)', langSub: 'Enregistrée automatiquement dans config.json',
+        endpointsTitle: '🔌 Ports Proxy Locaux', endpointsSub: 'Copiez pour IDM, ZeroOmega ou clients SOCKS5',
+        epSmartSub: 'Idéal pour navigateurs (sessions stables)', epTurboSub: 'Idéal pour IDM et téléchargements multi-flux', epSocksSub: 'Idéal pour Torrent et apps SOCKS5',
+        btnCopy: '📋 Copier', bypassTitle: '🛡️ Liste d’Exceptions (Bypass)', bypassSub: 'Domaines en accès direct sans proxy (IA, Store, Banques, Chat)',
+        btnEditBypass: '✏️ Modifier', btnResetBypass: '↩️ Par défaut', bypassHint: 'Un domaine par ligne, ex. *.example.com', btnSaveBypass: '💾 Enregistrer',
+        tip1: '<b>1. Mode le plus sûr (Recommandé)</b><br/>Utilisez <b>🚀 Chrome Dual-WAN</b> ou <b>🌐 Edge</b> pour naviguer sur 2 réseaux sans toucher au proxy Windows.',
+        tip2: '<b>2. Téléchargements IDM</b><br/>Configurez <code>127.0.0.1:8889</code> dans IDM pour cumuler la bande passante sur plusieurs flux.',
+        tip3: '<b>3. Barre système discrète</b><br/>Cliquez sur <b>×</b> pour masquer l’application tout en gardant le proxy actif.',
+        aboutTitle: 'ℹ️ À propos de MultiWAN Personal',
+        aboutDesc: 'Répartiteur de charge proxy local HTTP/HTTPS/SOCKS5, basculement automatique et analyseur Wi-Fi. Conçu pour navigateurs et téléchargements — pas un VPN cloud ni un booster UDP.',
+        lblVersion: 'Version :', lblDataDir: 'Dossier de données :',
+        privacyTitle: '🔒 Confidentialité (100% Local)',
+        privacyDesc: 'MultiWAN Personal fonctionne entièrement en local sur votre PC. Zéro télémétrie, zéro compte cloud, zéro serveur tiers.',
+        totalPrefix: 'Total : ', activeConns: 'Actives : {n} Conn.', linksUnit: 'liens',
+        sysOnBtn: '✅ Activé (Cliquer pour couper)', sysOffBtn: 'Activer sur Windows',
+        sysOnHint: 'Trafic Windows routé via MultiWAN', sysOffHint: 'Désactivé (Recommandé : Chrome/Edge Dual-WAN)',
+        sysDashOn: '✅ Proxy Système ON', sysDashOff: 'Activer sur Windows',
+        sysDashOnHint: 'Windows via Proxy actif', sysDashOffHint: 'Désactivé (Sûr pour toutes les apps)',
+        autoOn: '🔁 Démarrage auto : ON', autoOff: '🔁 Démarrage auto : OFF',
+        donutTotal: 'Total', donutWait: 'En attente', noActiveIf: 'Aucune interface active',
+        noVisibleIf: 'Aucun adaptateur connecté trouvé.',
+        onBtn: 'Actif (ON)', offBtn: 'Inactif (OFF)', weightLbl: 'Poids :',
+        connsLbl: 'Connexions :', totalConnsLbl: 'total',
+        wifiScanning5: 'Analyse 5 GHz...', wifiScanning24: 'Analyse 2,4 GHz...',
+        wifiScanErr: 'Échec du scan Wi-Fi', wifiNoSignal: 'Aucun réseau détecté sur cette bande',
+        wifiClear: '✅ <b>Parfait ! Aucun conflit de canal Wi-Fi détecté.</b>',
+        wifiConflictHeader: '⚠️ <b>Conflits de canaux détectés (en rouge) :</b><br/>',
+        wifiConflictsWith: 'chevauche :', wifiBadgeConflict: '{n} conflits',
+        toastCopied: 'Copié : ', toastMode: 'Mode changé : ', toastWeight: 'Poids {name} = {w}',
+        toastAutoOn: 'Démarrage auto activé', toastAutoOff: 'Démarrage auto désactivé',
+        toastSysOn: 'Proxy système Windows activé', toastSysOff: 'Proxy système Windows désactivé',
+        toastScan: 'Analyse des interfaces et latence...',
+        toastBypassSaved: 'Liste Bypass enregistrée', toastBypassReset: 'Liste Bypass réinitialisée',
+        confirmResetBypass: 'Réinitialiser la liste Bypass par défaut ?',
+        confirmQuit: 'Quitter MultiWAN et restaurer le proxy Windows ?',
+        testRunning: 'Test de 6 connexions parallèles en cours...',
+        testHeader: 'Résultats du test (6 connexions) :\n', testVia: 'via :', testTime: 'latence :',
+        shutdownDone: '✅ MultiWAN arrêté et proxy Windows restauré',
+        shutdownSub: 'Vous pouvez fermer cette fenêtre.'
+      },
+      es: {
+        brandSub: 'Proxy Multi-WAN Local · Failover Automático · Telemetría en Vivo',
+        dragHint: 'Arrastra para mover · Doble clic para maximizar',
+        btnChrome: '🚀 Chrome Dual-WAN', btnEdge: '🌐 Edge Dual-WAN', btnQuit: '⏻ Salir',
+        tipMinimize: 'Minimizar', tipMaximize: 'Maximizar / Restaurar', tipClose: 'Ocultar en bandeja del sistema',
+        tabDashboard: '📊 Panel', tabWan: '🔌 Interfaces WAN', tabWifi: '📡 Analizador Wi-Fi', tabSettings: '⚙️ Ajustes & Proxy',
+        kpiDown: '⬇️ Descarga Total (Live)', kpiUp: '⬆️ Subida Total (Live)', kpiActiveWan: '🔌 Enlaces WAN Activos', kpiSysProxy: '🌐 Proxy del Sistema Windows',
+        modeLabel: 'Modo de enrutamiento:', chartThroughputTitle: '📈 Velocidad en Vivo (Últimos 60s)', chartThroughputSub: 'Transferencia en tiempo real por el proxy local MultiWAN',
+        lblDownload: 'Descarga', lblUpload: 'Subida', chartShareTitle: '🍩 Reparto de Tráfico', chartShareSub: 'Datos acumulados por interfaz',
+        chartLatencyTitle: '⚡ Latencia en Vivo (Ping ms)', chartLatencySub: 'Estabilidad de cada enlace en los últimos 60s',
+        quickWanTitle: '🛰️ Estado Rápido WAN', quickWanSub: 'Activa/desactiva enlaces o ajusta pesos', btnManageAll: 'Gestionar todo →',
+        wanPageTitle: '🔌 Interfaces de Red (WAN)', wanPageSub: 'Activa/desactiva enlaces y ajusta el peso (1–10)',
+        chkVirtual: 'Mostrar adaptadores Virtuales / VPN', btnScanAdapters: '🔄 Escanear', btnMultiTest: '⚡ Probar Dual-WAN (6 Conn.)',
+        wifiPageTitle: '📡 Analizador de Canales Wi-Fi', wifiPageSub: 'Azul/Verde = Libre · Rojo = Interferencia (BSSID virtuales del mismo router ignorados)',
+        btnScanWifi: '📡 Escanear Wi-Fi', band5Label: 'Banda 5 GHz (36–48 · 149–161 · Canal 165)', band24Label: 'Banda 2.4 GHz (Canales recomendados: 1, 6, 11)',
+        sysSettingsTitle: '🖥️ Ajustes de Windows', sysSettingsSub: 'Control de inicio automático y proxy del sistema',
+        sysProxyLabel: 'Proxy del Sistema Windows', autoStartLabel: 'Iniciar con Windows', autoStartSub: 'Iniciar oculto en la bandeja (--minimized)',
+        langLabel: '🌐 Idioma (Language)', langSub: 'Se guarda automáticamente en config.json',
+        endpointsTitle: '🔌 Puertos Proxy Locales', endpointsSub: 'Copia para IDM, ZeroOmega o apps SOCKS5',
+        epSmartSub: 'Ideal para navegadores (sesiones estables)', epTurboSub: 'Ideal para IDM y descargas multiconexión', epSocksSub: 'Ideal para Torrent y apps SOCKS5',
+        btnCopy: '📋 Copiar', bypassTitle: '🛡️ Lista de Exclusiones (Bypass)', bypassSub: 'Dominios directos sin proxy (IA, Microsoft Store, Bancos, Chat)',
+        btnEditBypass: '✏️ Editar', btnResetBypass: '↩️ Restaurar', bypassHint: 'Un dominio por línea, ej. *.example.com', btnSaveBypass: '💾 Guardar',
+        tip1: '<b>1. Modo más seguro (Recomendado)</b><br/>Usa <b>🚀 Chrome Dual-WAN</b> o <b>🌐 Edge</b> para navegar con 2 redes sin modificar el proxy de Windows.',
+        tip2: '<b>2. Máxima velocidad en IDM</b><br/>Configura <code>127.0.0.1:8889</code> en IDM para repartir descargas entre varias conexiones.',
+        tip3: '<b>3. Segundo plano en bandeja</b><br/>Pulsa <b>×</b> para ocultar en la bandeja sin detener el proxy ni las gráficas.',
+        aboutTitle: 'ℹ️ Acerca de MultiWAN Personal',
+        aboutDesc: 'Balanceador de carga proxy local HTTP/HTTPS/SOCKS5, failover automático y analizador Wi-Fi. Diseñado para navegadores y descargas — no es una VPN en la nube ni booster UDP.',
+        lblVersion: 'Versión:', lblDataDir: 'Carpeta de datos:',
+        privacyTitle: '🔒 Política de Privacidad (100% Local)',
+        privacyDesc: 'MultiWAN Personal se ejecuta 100% en tu PC. Cero telemetría, cero analíticas, cero servidores externos.',
+        totalPrefix: 'Total: ', activeConns: 'Activas: {n} Conn.', linksUnit: 'enlaces',
+        sysOnBtn: '✅ Activado (Clic para apagar)', sysOffBtn: 'Activar en Windows',
+        sysOnHint: 'El tráfico de Windows pasa por MultiWAN', sysOffHint: 'Apagado (Recomendado: Chrome/Edge Dual-WAN)',
+        sysDashOn: '✅ Proxy Sistema ON', sysDashOff: 'Activar en Windows',
+        sysDashOnHint: 'Windows vía Proxy activo', sysDashOffHint: 'Apagado (Seguro para todas las apps)',
+        autoOn: '🔁 Auto-Inicio: ON', autoOff: '🔁 Auto-Inicio: OFF',
+        donutTotal: 'Total', donutWait: 'Esperando tráfico', noActiveIf: 'Sin interfaces activas',
+        noVisibleIf: 'No se encontraron adaptadores conectados.',
+        onBtn: 'Activo (ON)', offBtn: 'Inactivo (OFF)', weightLbl: 'Peso:',
+        connsLbl: 'Conexiones:', totalConnsLbl: 'total',
+        wifiScanning5: 'Escaneando 5 GHz...', wifiScanning24: 'Escaneando 2.4 GHz...',
+        wifiScanErr: 'Error al escanear Wi-Fi', wifiNoSignal: 'No se detectaron redes en esta banda',
+        wifiClear: '✅ <b>¡Excelente! No hay interferencias de canales Wi-Fi.</b>',
+        wifiConflictHeader: '⚠️ <b>Interferencia de canales detectada (en rojo):</b><br/>',
+        wifiConflictsWith: 'choca con:', wifiBadgeConflict: '{n} choques',
+        toastCopied: 'Copiado: ', toastMode: 'Modo cambiado a ', toastWeight: 'Peso {name} = {w}',
+        toastAutoOn: 'Inicio automático activado', toastAutoOff: 'Inicio automático desactivado',
+        toastSysOn: 'Proxy del sistema activado', toastSysOff: 'Proxy del sistema desactivado',
+        toastScan: 'Escaneando adaptadores y latencia...',
+        toastBypassSaved: 'Lista Bypass guardada', toastBypassReset: 'Lista Bypass restaurada',
+        confirmResetBypass: '¿Restaurar la lista Bypass predeterminada?',
+        confirmQuit: '¿Salir de MultiWAN y restaurar el proxy de Windows?',
+        testRunning: 'Probando 6 conexiones paralelas por el proxy...',
+        testHeader: 'Resultados de prueba (6 conexiones):\n', testVia: 'vía:', testTime: 'latencia:',
+        shutdownDone: '✅ MultiWAN cerrado y proxy de Windows restaurado',
+        shutdownSub: 'Ya puedes cerrar esta ventana.'
+      },
+      pt: {
+        brandSub: 'Proxy Multi-WAN Local · Failover Automático · Telemetria ao Vivo',
+        dragHint: 'Arraste para mover · Clique duplo para maximizar',
+        btnChrome: '🚀 Chrome Dual-WAN', btnEdge: '🌐 Edge Dual-WAN', btnQuit: '⏻ Sair',
+        tipMinimize: 'Minimizar', tipMaximize: 'Maximizar / Restaurar', tipClose: 'Ocultar na bandeja do sistema',
+        tabDashboard: '📊 Painel', tabWan: '🔌 Interfaces WAN', tabWifi: '📡 Analisador Wi-Fi', tabSettings: '⚙️ Config & Proxy',
+        kpiDown: '⬇️ Download Total (Live)', kpiUp: '⬆️ Upload Total (Live)', kpiActiveWan: '🔌 Links WAN Ativos', kpiSysProxy: '🌐 Proxy do Sistema Windows',
+        modeLabel: 'Modo de roteamento:', chartThroughputTitle: '📈 Velocidade ao Vivo (Últimos 60s)', chartThroughputSub: 'Transferência em tempo real via proxy local MultiWAN',
+        lblDownload: 'Download', lblUpload: 'Upload', chartShareTitle: '🍩 Divisão de Tráfego', chartShareSub: 'Volume acumulado por interface',
+        chartLatencyTitle: '⚡ Latência ao Vivo (Ping ms)', chartLatencySub: 'Estabilidade de cada link nos últimos 60s',
+        quickWanTitle: '🛰️ Status Rápido WAN', quickWanSub: 'Ative/desative links ou ajuste pesos', btnManageAll: 'Gerenciar tudo →',
+        wanPageTitle: '🔌 Interfaces de Rede (WAN)', wanPageSub: 'Ative/desative links e ajuste o peso (1–10)',
+        chkVirtual: 'Mostrar adaptadores Virtuais / VPN', btnScanAdapters: '🔄 Escanear', btnMultiTest: '⚡ Testar Dual-WAN (6 Conn.)',
+        wifiPageTitle: '📡 Analisador de Canais Wi-Fi', wifiPageSub: 'Azul/Verde = Livre · Vermelho = Conflito (BSSIDs virtuais do mesmo roteador ignorados)',
+        btnScanWifi: '📡 Escanear Wi-Fi', band5Label: 'Banda 5 GHz (36–48 · 149–161 · Canal 165)', band24Label: 'Banda 2.4 GHz (Canais recomendados: 1, 6, 11)',
+        sysSettingsTitle: '🖥️ Configurações do Windows', sysSettingsSub: 'Controle de inicialização e proxy do sistema',
+        sysProxyLabel: 'Proxy do Sistema Windows', autoStartLabel: 'Iniciar com o Windows', autoStartSub: 'Iniciar silenciosamente na bandeja (--minimized)',
+        langLabel: '🌐 Idioma (Language)', langSub: 'Salvo automaticamente em config.json',
+        endpointsTitle: '🔌 Portas Proxy Locais', endpointsSub: 'Copie para IDM, ZeroOmega ou apps SOCKS5',
+        epSmartSub: 'Ideal para navegadores (logins estáveis)', epTurboSub: 'Ideal para IDM e downloads multiconexão', epSocksSub: 'Ideal para Torrent e apps SOCKS5',
+        btnCopy: '📋 Copiar', bypassTitle: '🛡️ Lista de Exceções (Bypass)', bypassSub: 'Domínios diretos sem proxy (IA, Microsoft Store, Bancos, Chat)',
+        btnEditBypass: '✏️ Editar', btnResetBypass: '↩️ Restaurar', bypassHint: 'Um domínio por linha, ex. *.example.com', btnSaveBypass: '💾 Salvar',
+        tip1: '<b>1. Modo mais seguro (Recomendado)</b><br/>Use <b>🚀 Chrome Dual-WAN</b> ou <b>🌐 Edge</b> para navegar com 2 redes sem alterar o proxy do Windows.',
+        tip2: '<b>2. Downloads rápidos no IDM</b><br/>Configure <code>127.0.0.1:8889</code> no IDM para dividir conexões entre seus links.',
+        tip3: '<b>3. Bandeja do sistema</b><br/>Clique em <b>×</b> para ocultar na bandeja mantendo o proxy e os gráficos ativos.',
+        aboutTitle: 'ℹ️ Sobre o MultiWAN Personal',
+        aboutDesc: 'Balanceador de carga proxy local HTTP/HTTPS/SOCKS5, failover automático e analisador Wi-Fi. Feito para navegadores e downloads — não é VPN em nuvem nem booster UDP.',
+        lblVersion: 'Versão:', lblDataDir: 'Pasta de dados:',
+        privacyTitle: '🔒 Política de Privacidade (100% Local)',
+        privacyDesc: 'O MultiWAN Personal roda 100% localmente no seu PC. Zero telemetria, zero analytics, zero servidores externos.',
+        totalPrefix: 'Total: ', activeConns: 'Ativas: {n} Conn.', linksUnit: 'links',
+        sysOnBtn: '✅ Ativado (Clique para desativar)', sysOffBtn: 'Ativar no Windows',
+        sysOnHint: 'Tráfego do Windows roteado via MultiWAN', sysOffHint: 'Desativado (Recomendado: Chrome/Edge Dual-WAN)',
+        sysDashOn: '✅ Proxy Sistema ON', sysDashOff: 'Ativar no Windows',
+        sysDashOnHint: 'Windows via Proxy ativo', sysDashOffHint: 'Desativado (Seguro para todos os apps)',
+        autoOn: '🔁 Auto-Início: ON', autoOff: '🔁 Auto-Início: OFF',
+        donutTotal: 'Total', donutWait: 'Aguardando dados', noActiveIf: 'Nenhuma interface ativa',
+        noVisibleIf: 'Nenhum adaptador conectado encontrado.',
+        onBtn: 'Ativo (ON)', offBtn: 'Inativo (OFF)', weightLbl: 'Peso:',
+        connsLbl: 'Conexões:', totalConnsLbl: 'total',
+        wifiScanning5: 'Escaneando 5 GHz...', wifiScanning24: 'Escaneando 2.4 GHz...',
+        wifiScanErr: 'Falha ao escanear Wi-Fi', wifiNoSignal: 'Nenhuma rede detectada nesta banda',
+        wifiClear: '✅ <b>Tudo limpo! Nenhum conflito de canal Wi-Fi detectado.</b>',
+        wifiConflictHeader: '⚠️ <b>Conflito de canais detectado (em vermelho):</b><br/>',
+        wifiConflictsWith: 'conflita com:', wifiBadgeConflict: '{n} conflitos',
+        toastCopied: 'Copiado: ', toastMode: 'Modo alterado: ', toastWeight: 'Peso {name} = {w}',
+        toastAutoOn: 'Inicialização automática ativada', toastAutoOff: 'Inicialização automática desativada',
+        toastSysOn: 'Proxy do sistema ativado', toastSysOff: 'Proxy do sistema desativado',
+        toastScan: 'Escaneando adaptadores e latência...',
+        toastBypassSaved: 'Lista Bypass salva', toastBypassReset: 'Lista Bypass restaurada',
+        confirmResetBypass: 'Restaurar a lista Bypass padrão?',
+        confirmQuit: 'Sair do MultiWAN e restaurar o proxy do Windows?',
+        testRunning: 'Testando 6 conexões paralelas via proxy...',
+        testHeader: 'Resultados do teste (6 conexões):\n', testVia: 'via:', testTime: 'latência:',
+        shutdownDone: '✅ MultiWAN encerrado e proxy do Windows restaurado',
+        shutdownSub: 'Você já pode fechar esta janela.'
+      }
+    };
+
+    const HISTORY_LEN = 60;
+    const IF_COLORS = ['#38bdf8', '#22c55e', '#a78bfa', '#f59e0b', '#f472b6', '#34d399'];
+
+    let currentLang = detectBrowserLang();
+    let langInitialized = false;
     let lastData = null;
+    let lastWifiNets = null;
     let bypassLoaded = false;
+    let activeTab = 'dashboard';
+
+    const speedHistory = [];
+    const latencyHistory = new Map();
+
+    function detectBrowserLang() {
+      const nav = (navigator.language || 'en').toLowerCase().slice(0, 2);
+      return I18N[nav] ? nav : 'en';
+    }
+
+    function t(key, vars) {
+      const dict = I18N[currentLang] || I18N.en;
+      let str = dict[key] !== undefined ? dict[key] : (I18N.en[key] || key);
+      if (vars) {
+        for (const [k, v] of Object.entries(vars)) {
+          str = str.replace(new RegExp('\\{' + k + '\\}', 'g'), String(v));
+        }
+      }
+      return str;
+    }
+
+    function applyStaticI18n() {
+      document.documentElement.lang = currentLang;
+      const sel = document.getElementById('langSelect');
+      if (sel) sel.value = currentLang;
+
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        el.textContent = t(el.dataset.i18n);
+      });
+      document.querySelectorAll('[data-i18n-html]').forEach(el => {
+        el.innerHTML = t(el.dataset.i18nHtml);
+      });
+      document.querySelectorAll('[data-i18n-title]').forEach(el => {
+        el.title = t(el.dataset.i18nTitle);
+      });
+    }
+
+    async function changeLanguage(lang) {
+      if (!I18N[lang]) return;
+      currentLang = lang;
+      langInitialized = true;
+      applyStaticI18n();
+      renderLast();
+      if (lastWifiNets) renderWiFiAlerts(lastWifiNets);
+      try {
+        await fetch('/api/prefs', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({language: lang})
+        });
+      } catch (e) {}
+    }
+
+    function switchTab(tabId) {
+      activeTab = tabId;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabId);
+      });
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('active', panel.id === 'panel-' + tabId);
+      });
+    }
 
     function fmtSpeed(bps) {
       if (bps >= 1024 * 1024) return (bps / (1024 * 1024)).toFixed(2) + ' MB/s';
       if (bps >= 1024) return (bps / 1024).toFixed(1) + ' KB/s';
-      return bps + ' B/s';
+      return Math.round(bps) + ' B/s';
     }
     function fmtBytes(b) {
       if (b >= 1024 * 1024 * 1024) return (b / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
       if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + ' MB';
       if (b >= 1024) return (b / 1024).toFixed(1) + ' KB';
-      return b + ' B';
+      return Math.round(b) + ' B';
     }
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -331,13 +1565,60 @@
       clearTimeout(window._tt);
       window._tt = setTimeout(() => el.style.display = 'none', 2600);
     }
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(t('toastCopied') + text);
+      } catch (e) {
+        showToast(text);
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function escapeAttr(s) {
+      return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    function recordTelemetry(d) {
+      let totalRxBps = 0, totalTxBps = 0;
+      const seen = new Set();
+      for (const iface of d.interfaces || []) {
+        totalRxBps += iface.rxBps || 0;
+        totalTxBps += iface.txBps || 0;
+        seen.add(iface.name);
+        if (!latencyHistory.has(iface.name)) {
+          latencyHistory.set(iface.name, Array(speedHistory.length).fill(null));
+        }
+        const arr = latencyHistory.get(iface.name);
+        arr.push(iface.healthy && iface.latencyMs >= 0 ? iface.latencyMs : null);
+        if (arr.length > HISTORY_LEN) arr.shift();
+      }
+      for (const [name, arr] of latencyHistory.entries()) {
+        if (!seen.has(name)) {
+          arr.push(null);
+          if (arr.length > HISTORY_LEN) arr.shift();
+        }
+      }
+      speedHistory.push({ rx: totalRxBps, tx: totalTxBps });
+      if (speedHistory.length > HISTORY_LEN) speedHistory.shift();
+    }
 
     async function fetchStatus() {
       try {
         const res = await fetch('/api/status');
         if (!res.ok) return;
         lastData = await res.json();
-        document.getElementById('lastSync').textContent = 'อัปเดตสด: ' + new Date().toLocaleTimeString('th-TH');
+        if (!langInitialized) {
+          if (lastData.language && I18N[lastData.language]) {
+            currentLang = lastData.language;
+          }
+          langInitialized = true;
+          applyStaticI18n();
+        }
+        recordTelemetry(lastData);
+        document.getElementById('lastSync').textContent = 'LIVE · ' + new Date().toLocaleTimeString();
         renderLast();
       } catch (e) {}
     }
@@ -345,9 +1626,19 @@
     function renderLast() {
       if (!lastData) return;
       const d = lastData;
-      document.getElementById('httpAddr').textContent = d.httpProxy;
-      document.getElementById('turboAddr').textContent = d.turboProxy || '127.0.0.1:8889';
-      document.getElementById('socksAddr').textContent = d.socks5Proxy;
+
+      if (d.version) document.getElementById('appVersion').textContent = d.version;
+      if (d.dataDir) document.getElementById('appDataDir').textContent = d.dataDir;
+
+      const httpAddr = d.httpProxy || '127.0.0.1:8888';
+      const turboAddr = d.turboProxy || '127.0.0.1:8889';
+      const socksAddr = d.socks5Proxy || '127.0.0.1:1080';
+      document.getElementById('httpAddr').textContent = httpAddr;
+      document.getElementById('turboAddr').textContent = turboAddr;
+      document.getElementById('socksAddr').textContent = socksAddr;
+      document.getElementById('httpAddrMini').textContent = httpAddr;
+      document.getElementById('turboAddrMini').textContent = turboAddr;
+      document.getElementById('socksAddrMini').textContent = socksAddr;
 
       document.getElementById('modeSmart').classList.toggle('selected', d.mode === 'smart');
       document.getElementById('modeBalance').classList.toggle('selected', d.mode === 'balance');
@@ -355,23 +1646,36 @@
 
       const autoBtn = document.getElementById('autoStartBtn');
       if (d.autoStartEnabled) {
-        autoBtn.textContent = '🔁 เปิดอัตโนมัติ: เปิดอยู่';
-        autoBtn.className = 'active-green';
+        autoBtn.textContent = t('autoOn');
+        autoBtn.className = 'active-green sm';
       } else {
-        autoBtn.textContent = '🔁 เปิดอัตโนมัติ: ปิดอยู่';
-        autoBtn.className = '';
+        autoBtn.textContent = t('autoOff');
+        autoBtn.className = 'sm';
       }
 
       const sysBtn = document.getElementById('sysProxyBtn');
       const sysHint = document.getElementById('sysProxyHint');
+      const sysBtnDash = document.getElementById('sysProxyBtnDash');
+      const sysHintDash = document.getElementById('sysProxyHintDash');
+      const proxyBadge = document.getElementById('tabProxyBadge');
       if (d.systemProxyEnabled) {
-        sysBtn.textContent = '✅ เปิดใช้งานทั้งเครื่องอยู่ (กดเพื่อปิด)';
-        sysBtn.className = 'active-green';
-        sysHint.textContent = 'Chrome / Edge / ระบบ Windows กำลังวิ่งผ่าน MultiWAN';
+        sysBtn.textContent = t('sysOnBtn');
+        sysBtn.className = 'active-green sm';
+        sysHint.textContent = t('sysOnHint');
+        sysBtnDash.textContent = t('sysDashOn');
+        sysBtnDash.className = 'active-green sm';
+        sysHintDash.textContent = t('sysDashOnHint');
+        proxyBadge.textContent = 'ON';
+        proxyBadge.className = 'tab-badge ok';
       } else {
-        sysBtn.textContent = 'เปิดใช้งานทั้งเครื่อง (System Proxy)';
-        sysBtn.className = 'primary';
-        sysHint.textContent = 'ปิดอยู่ (กดเปิดเพื่อใช้ทันที หรือตั้งใน IDM/Browser เอง)';
+        sysBtn.textContent = t('sysOffBtn');
+        sysBtn.className = 'primary sm';
+        sysHint.textContent = t('sysOffHint');
+        sysBtnDash.textContent = t('sysDashOff');
+        sysBtnDash.className = 'primary sm';
+        sysHintDash.textContent = t('sysDashOffHint');
+        proxyBadge.textContent = 'OFF';
+        proxyBadge.className = 'tab-badge';
       }
 
       const showVirtEl = document.getElementById('showVirtual');
@@ -385,11 +1689,12 @@
           bypassLoaded = true;
         }
       }
+
       const showVirtual = showVirtEl.checked;
       let totalRxBps = 0, totalTxBps = 0, totalRx = 0, totalTx = 0;
       let healthyEnabled = 0, enabledCount = 0, totalActiveConns = 0;
 
-      for (const iface of d.interfaces) {
+      for (const iface of d.interfaces || []) {
         totalRxBps += iface.rxBps;
         totalTxBps += iface.txBps;
         totalRx += iface.totalRx;
@@ -403,18 +1708,239 @@
 
       document.getElementById('totalRxSpeed').textContent = fmtSpeed(totalRxBps);
       document.getElementById('totalTxSpeed').textContent = fmtSpeed(totalTxBps);
-      document.getElementById('totalRxBytes').textContent = 'รวมทั้งหมด: ' + fmtBytes(totalRx);
-      document.getElementById('totalTxBytes').textContent = 'รวมทั้งหมด: ' + fmtBytes(totalTx);
-      document.getElementById('activeIfCount').textContent = `${healthyEnabled} / ${enabledCount} เส้น`;
-      document.getElementById('activeConnCount').textContent = `การเชื่อมต่อที่วิ่งอยู่: ${totalActiveConns}`;
+      document.getElementById('totalRxBytes').textContent = t('totalPrefix') + fmtBytes(totalRx);
+      document.getElementById('totalTxBytes').textContent = t('totalPrefix') + fmtBytes(totalTx);
+      document.getElementById('activeIfCount').textContent = `${healthyEnabled} / ${enabledCount} ${t('linksUnit')}`;
+      document.getElementById('activeConnCount').textContent = t('activeConns', { n: totalActiveConns });
 
-      const listEl = document.getElementById('ifList');
-      const visible = d.interfaces.filter(i => showVirtual || !i.isVirtual);
-      if (visible.length === 0) {
-        listEl.innerHTML = '<div class="stat-card" style="color:var(--muted)">ไม่พบการ์ดเน็ตเวิร์กที่เชื่อมต่ออยู่ ลองติ๊ก "แสดงการ์ดจำลอง" หรือกดสแกนใหม่</div>';
+      const wanBadge = document.getElementById('tabWanBadge');
+      wanBadge.textContent = `${healthyEnabled}/${enabledCount}`;
+      wanBadge.className = healthyEnabled > 0 ? 'tab-badge ok' : 'tab-badge warn';
+
+      const visible = (d.interfaces || []).filter(i => showVirtual || !i.isVirtual);
+
+      renderThroughputChart();
+      renderTrafficShare(visible);
+      renderLatencyChart(visible);
+      renderWanMiniList(visible);
+      renderWanCards(visible);
+    }
+
+    function renderThroughputChart() {
+      const el = document.getElementById('throughputChart');
+      const W = 580, H = 168, padL = 56, padR = 12, padT = 14, padB = 22;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const pts = speedHistory.length > 0 ? speedHistory : [{ rx: 0, tx: 0 }];
+      const peakRx = Math.max(0, ...pts.map(p => p.rx));
+      const peakAll = Math.max(10 * 1024, ...pts.map(p => Math.max(p.rx, p.tx)));
+      document.getElementById('peakRxLabel').textContent = 'Peak ' + fmtSpeed(peakRx);
+
+      const xAt = idx => {
+        const offset = HISTORY_LEN - pts.length;
+        return padL + ((offset + idx) / (HISTORY_LEN - 1)) * plotW;
+      };
+      const yAt = val => padT + plotH * (1 - Math.min(1, val / peakAll));
+
+      const buildLine = key => pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(i).toFixed(1)} ${yAt(p[key]).toFixed(1)}`).join(' ');
+      const buildArea = key => {
+        if (pts.length === 1) {
+          const x = xAt(0).toFixed(1), y = yAt(pts[0][key]).toFixed(1), by = (padT + plotH).toFixed(1);
+          return `M ${x} ${by} L ${x} ${y} L ${x} ${by} Z`;
+        }
+        const by = (padT + plotH).toFixed(1);
+        return `${buildLine(key)} L ${xAt(pts.length - 1).toFixed(1)} ${by} L ${xAt(0).toFixed(1)} ${by} Z`;
+      };
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">
+        <defs>
+          <linearGradient id="rxGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.36"/>
+            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.02"/>
+          </linearGradient>
+          <linearGradient id="txGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.28"/>
+            <stop offset="100%" stop-color="#a78bfa" stop-opacity="0.02"/>
+          </linearGradient>
+        </defs>`;
+
+      for (const frac of [0, 0.25, 0.5, 0.75, 1]) {
+        const y = padT + plotH * (1 - frac);
+        svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1e293b" stroke-dasharray="3,3"/>`;
+        if (frac > 0) {
+          svg += `<text x="${padL - 6}" y="${y + 3}" fill="#64748b" font-size="9.5" text-anchor="end">${fmtSpeed(peakAll * frac)}</text>`;
+        }
+      }
+
+      for (const sec of [60, 45, 30, 15, 0]) {
+        const x = padL + ((60 - sec) / 60) * plotW;
+        svg += `<text x="${x}" y="${H - 6}" fill="#64748b" font-size="9.5" text-anchor="${sec === 0 ? 'end' : (sec === 60 ? 'start' : 'middle')}">${sec === 0 ? 'Now' : '-' + sec + 's'}</text>`;
+      }
+
+      svg += `<path d="${buildArea('tx')}" fill="url(#txGrad)"/>`;
+      svg += `<path d="${buildArea('rx')}" fill="url(#rxGrad)"/>`;
+      svg += `<path d="${buildLine('tx')}" fill="none" stroke="#a78bfa" stroke-width="1.8" stroke-linejoin="round"/>`;
+      svg += `<path d="${buildLine('rx')}" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linejoin="round"/>`;
+
+      const last = pts[pts.length - 1];
+      const lx = xAt(pts.length - 1);
+      svg += `<circle cx="${lx}" cy="${yAt(last.rx)}" r="3.4" fill="#38bdf8"/>`;
+      svg += `<circle cx="${lx}" cy="${yAt(last.tx)}" r="2.8" fill="#a78bfa"/>`;
+      svg += `</svg>`;
+      el.innerHTML = svg;
+    }
+
+    function renderTrafficShare(visible) {
+      const donutEl = document.getElementById('shareDonut');
+      const listEl = document.getElementById('shareList');
+
+      const items = visible.map((iface, idx) => ({
+        name: iface.ssid || iface.name,
+        rawName: iface.name,
+        bytes: (iface.totalRx || 0) + (iface.totalTx || 0),
+        weight: iface.enabled ? (iface.weight || 1) : 0,
+        color: IF_COLORS[idx % IF_COLORS.length],
+        healthy: iface.healthy,
+      }));
+
+      const totalBytes = items.reduce((s, x) => s + x.bytes, 0);
+      const totalWeight = items.reduce((s, x) => s + x.weight, 0);
+      const useTraffic = totalBytes > 0;
+      const denom = useTraffic ? totalBytes : (totalWeight || 1);
+
+      const R = 44, C = 2 * Math.PI * R;
+      let offset = 0;
+      let rings = `<circle cx="60" cy="60" r="${R}" fill="none" stroke="#1e293b" stroke-width="13"/>`;
+
+      items.forEach(item => {
+        const val = useTraffic ? item.bytes : item.weight;
+        if (val <= 0) return;
+        const frac = val / denom;
+        const len = frac * C;
+        rings += `<circle cx="60" cy="60" r="${R}" fill="none" stroke="${item.color}" stroke-width="13"
+          stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}"
+          stroke-dashoffset="${(-offset).toFixed(2)}"
+          transform="rotate(-90 60 60)"/>`;
+        offset += len;
+      });
+
+      const centerTop = useTraffic ? fmtBytes(totalBytes) : 'Weight';
+      const centerSub = useTraffic ? t('donutTotal') : t('donutWait');
+
+      donutEl.innerHTML = `
+        <svg viewBox="0 0 120 120" width="120" height="120" style="display:block">
+          ${rings}
+          <text x="60" y="57" fill="#f1f5f9" font-size="12" font-weight="700" text-anchor="middle">${escapeHtml(centerTop)}</text>
+          <text x="60" y="72" fill="#94a3b8" font-size="9" text-anchor="middle">${escapeHtml(centerSub)}</text>
+        </svg>`;
+
+      if (items.length === 0) {
+        listEl.innerHTML = `<div style="font-size:0.78rem;color:var(--muted)">${escapeHtml(t('noActiveIf'))}</div>`;
         return;
       }
 
+      listEl.innerHTML = items.map(item => {
+        const val = useTraffic ? item.bytes : item.weight;
+        const pct = Math.round((val / denom) * 100);
+        return `
+          <div class="share-row">
+            <div class="share-name" title="${escapeHtml(item.rawName)}">
+              <span class="swatch" style="background:${item.color}"></span>
+              <span>${escapeHtml(item.name)}</span>
+            </div>
+            <div class="share-val">${pct}% · ${useTraffic ? fmtBytes(item.bytes) : 'W:' + item.weight}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderLatencyChart(visible) {
+      const el = document.getElementById('latencyChart');
+      const legendEl = document.getElementById('latencyLegend');
+      const W = 500, H = 136, padL = 40, padR = 12, padT = 12, padB = 20;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const activeIfs = visible.filter(i => i.enabled);
+      let maxMs = 60;
+      activeIfs.forEach(iface => {
+        const arr = latencyHistory.get(iface.name) || [];
+        arr.forEach(v => { if (v !== null && v > maxMs) maxMs = v; });
+      });
+      maxMs = Math.ceil(maxMs / 20) * 20;
+
+      legendEl.innerHTML = activeIfs.map((iface, idx) => {
+        const c = IF_COLORS[idx % IF_COLORS.length];
+        const ms = iface.healthy && iface.latencyMs >= 0 ? iface.latencyMs + ' ms' : 'OFF';
+        return `<span class="legend-item"><span class="swatch" style="background:${c}"></span>${escapeHtml(iface.ssid || iface.name)} <b>(${ms})</b></span>`;
+      }).join('');
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">`;
+      for (const frac of [0, 0.5, 1]) {
+        const y = padT + plotH * (1 - frac);
+        svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1e293b" stroke-dasharray="3,3"/>`;
+        svg += `<text x="${padL - 5}" y="${y + 3}" fill="#64748b" font-size="9" text-anchor="end">${Math.round(maxMs * frac)}ms</text>`;
+      }
+
+      activeIfs.forEach((iface, idx) => {
+        const arr = latencyHistory.get(iface.name) || [];
+        const color = IF_COLORS[idx % IF_COLORS.length];
+        const offset = HISTORY_LEN - arr.length;
+        let d = '';
+        let lastX = null, lastY = null;
+        arr.forEach((v, i) => {
+          if (v === null) return;
+          const x = padL + ((offset + i) / (HISTORY_LEN - 1)) * plotW;
+          const y = padT + plotH * (1 - Math.min(1, v / maxMs));
+          d += (d === '' || arr[i - 1] === null ? 'M ' : 'L ') + `${x.toFixed(1)} ${y.toFixed(1)} `;
+          lastX = x; lastY = y;
+        });
+        if (d) {
+          svg += `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
+          if (lastX !== null) svg += `<circle cx="${lastX}" cy="${lastY}" r="3" fill="${color}"/>`;
+        }
+      });
+
+      if (activeIfs.length === 0) {
+        svg += `<text x="${W / 2}" y="${H / 2}" fill="#64748b" font-size="11" text-anchor="middle">${escapeHtml(t('noActiveIf'))}</text>`;
+      }
+      svg += `</svg>`;
+      el.innerHTML = svg;
+    }
+
+    function renderWanMiniList(visible) {
+      const el = document.getElementById('wanMiniList');
+      if (visible.length === 0) {
+        el.innerHTML = `<div style="font-size:0.8rem;color:var(--muted);padding:10px">${escapeHtml(t('noActiveIf'))}</div>`;
+        return;
+      }
+      el.innerHTML = visible.map((i, idx) => {
+        const c = IF_COLORS[idx % IF_COLORS.length];
+        return `
+          <div class="wan-mini-item ${i.enabled ? '' : 'disabled'}">
+            <div style="min-width:0">
+              <div style="display:flex;align-items:center;gap:7px;font-size:0.84rem;font-weight:700">
+                <span class="dot ${i.healthy ? 'up' : 'down'}"></span>
+                <span style="color:${c}">${escapeHtml(i.ssid || i.name)}</span>
+                <span class="tag ${i.healthy ? 'ok' : 'err'}">${i.healthy ? i.latencyMs + ' ms' : 'OFFLINE'}</span>
+              </div>
+              <div style="font-size:0.74rem;color:var(--muted);margin-top:3px">
+                ${escapeHtml(i.name)} · ⬇️ ${fmtSpeed(i.rxBps)} · ⬆️ ${fmtSpeed(i.txBps)} · W:${i.weight}
+              </div>
+            </div>
+            <button class="sm ${i.enabled ? 'active-green' : ''}" onclick="toggleIf('${escapeAttr(i.name)}', ${!i.enabled})">
+              ${i.enabled ? 'ON' : 'OFF'}
+            </button>
+          </div>`;
+      }).join('');
+    }
+
+    function renderWanCards(visible) {
+      const listEl = document.getElementById('ifList');
+      if (visible.length === 0) {
+        listEl.innerHTML = `<div class="card" style="color:var(--muted)">${escapeHtml(t('noVisibleIf'))}</div>`;
+        return;
+      }
       const maxSpeed = Math.max(1024 * 100, ...visible.map(v => v.rxBps + v.txBps));
       listEl.innerHTML = visible.map(i => {
         const pct = Math.min(100, Math.round(((i.rxBps + i.txBps) / maxSpeed) * 100));
@@ -422,7 +1948,7 @@
           ? `<span class="tag ok">ONLINE · ${i.latencyMs} ms</span>`
           : `<span class="tag err">OFFLINE</span>`;
         const ssidTag = i.ssid
-          ? `<span class="tag" style="background:rgba(56,189,248,0.14);color:#7dd3fc;">📶 ${escapeHtml(i.ssid)}${i.band ? ' · ' + escapeHtml(i.band) : ''}${i.signal ? ' (' + escapeHtml(i.signal) + ')' : ''}</span>`
+          ? `<span class="tag wifi">📶 ${escapeHtml(i.ssid)}${i.band ? ' · ' + escapeHtml(i.band) : ''}${i.signal ? ' (' + escapeHtml(i.signal) + ')' : ''}</span>`
           : '';
         const virtTag = i.isVirtual ? `<span class="tag">Virtual/VPN</span>` : '';
         return `
@@ -437,7 +1963,7 @@
               </div>
               <div class="if-meta">
                 <span>IP: <b>${escapeHtml(i.ip)}</b></span>
-                <span>Connections: <b>${i.activeConns}</b> (สะสม ${i.totalConns})</span>
+                <span>${escapeHtml(t('connsLbl'))} <b>${i.activeConns}</b> (${escapeHtml(t('totalConnsLbl'))} ${i.totalConns})</span>
               </div>
               <div class="if-stats">
                 <span>⬇️ <b>${fmtSpeed(i.rxBps)}</b> (${fmtBytes(i.totalRx)})</span>
@@ -446,25 +1972,17 @@
               <div class="bar-wrap"><div class="bar-fill" style="width:${pct}%"></div></div>
             </div>
             <div class="if-controls">
-              <button class="${i.enabled ? 'active-green' : ''}" onclick="toggleIf('${escapeAttr(i.name)}', ${!i.enabled})">
-                ${i.enabled ? 'ใช้งานอยู่ (ON)' : 'ปิดใช้งาน (OFF)'}
+              <button class="sm ${i.enabled ? 'active-green' : ''}" onclick="toggleIf('${escapeAttr(i.name)}', ${!i.enabled})">
+                ${escapeHtml(i.enabled ? t('onBtn') : t('offBtn'))}
               </button>
               <div class="weight-row">
-                <span>น้ำหนัก: <b id="w-${escapeAttr(i.name)}">${i.weight}</b></span>
+                <span>${escapeHtml(t('weightLbl'))} <b id="w-${escapeAttr(i.name)}">${i.weight}</b></span>
                 <input type="range" min="1" max="10" value="${i.weight}"
                   onchange="setWeight('${escapeAttr(i.name)}', Number(this.value))" />
               </div>
             </div>
-          </div>
-        `;
+          </div>`;
       }).join('');
-    }
-
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    }
-    function escapeAttr(s) {
-      return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     }
 
     async function setMode(mode) {
@@ -473,8 +1991,8 @@
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({mode})
       });
-      const labels = { smart: 'Smart Sticky (ล็อก 1 โดเมน = 1 IP)', balance: 'Turbo Balance', failover: 'Failover' };
-      showToast('เปลี่ยนโหมดเป็น ' + (labels[mode] || mode));
+      const labels = { smart: 'Smart Sticky', balance: 'Turbo Balance', failover: 'Failover' };
+      showToast(t('toastMode') + (labels[mode] || mode));
       fetchStatus();
     }
 
@@ -493,7 +2011,7 @@
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({name, weight})
       });
-      showToast(`ตั้งน้ำหนัก ${name} = ${weight}`);
+      showToast(t('toastWeight', { name, w: weight }));
       fetchStatus();
     }
 
@@ -505,10 +2023,8 @@
         body: JSON.stringify({enabled: enable})
       });
       if (res.ok) {
-        showToast(enable ? 'เปิด Auto-Start ตอนเปิดเครื่องแล้ว (ซ่อนใน System Tray)' : 'ปิด Auto-Start ตอนเปิดเครื่องแล้ว');
+        showToast(enable ? t('toastAutoOn') : t('toastAutoOff'));
         fetchStatus();
-      } else {
-        showToast('ตั้งค่า Auto-Start ไม่สำเร็จ');
       }
     }
 
@@ -520,15 +2036,13 @@
         body: JSON.stringify({enabled: enable})
       });
       if (res.ok) {
-        showToast(enable ? 'เปิด Windows System Proxy แล้ว' : 'ปิด Windows System Proxy แล้ว');
+        showToast(enable ? t('toastSysOn') : t('toastSysOff'));
         fetchStatus();
-      } else {
-        showToast('ตั้งค่า System Proxy ไม่สำเร็จ');
       }
     }
 
     async function refreshAdapters() {
-      showToast('กำลังสแกนการ์ดเน็ตและเช็กปิง...');
+      showToast(t('toastScan'));
       await fetch('/api/refresh', {method: 'POST'});
       fetchStatus();
     }
@@ -536,16 +2050,16 @@
     async function runMultiTest() {
       const box = document.getElementById('testBox');
       box.style.display = 'block';
-      box.textContent = 'กำลังยิงทดสอบ 6 การเชื่อมต่อพร้อมกันผ่าน Proxy...';
+      box.textContent = t('testRunning');
       try {
         const res = await fetch('/api/test', {method: 'POST'});
         const data = await res.json();
-        box.textContent = 'ผลทดสอบยิง 6 ท่อพร้อมกัน:\n' + data.results.map((r, idx) =>
-          `#${idx+1}: ${r.ok ? '✅ OK' : '❌ FAIL'} | ผ่านการ์ด: ${r.interface || '-'} | เวลา: ${r.ms} ms ${r.error ? '(' + r.error + ')' : ''}`
+        box.textContent = t('testHeader') + data.results.map((r, idx) =>
+          `#${idx+1}: ${r.ok ? '✅ OK' : '❌ FAIL'} | ${t('testVia')} ${r.interface || '-'} | ${t('testTime')} ${r.ms} ms ${r.error ? '(' + r.error + ')' : ''}`
         ).join('\n');
         fetchStatus();
       } catch (e) {
-        box.textContent = 'ทดสอบไม่สำเร็จ: ' + e;
+        box.textContent = String(e);
       }
     }
 
@@ -575,12 +2089,12 @@
         const data = await res.json();
         document.getElementById('bypassText').value = data.bypassDomains.join('\n');
         document.getElementById('bypassCount').textContent = data.bypassDomains.length;
-        showToast('บันทึกรายการ Bypass ลง config.json แล้ว');
+        showToast(t('toastBypassSaved'));
       }
     }
 
     async function resetBypass() {
-      if (!confirm('คืนค่ารายการ Bypass กลับเป็นค่าเริ่มต้น (AI, Microsoft Store, ธนาคาร, แชท) ใช่ไหมครับ?')) return;
+      if (!confirm(t('confirmResetBypass'))) return;
       const res = await fetch('/api/bypass', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -590,7 +2104,7 @@
         const data = await res.json();
         document.getElementById('bypassText').value = data.bypassDomains.join('\n');
         document.getElementById('bypassCount').textContent = data.bypassDomains.length;
-        showToast('คืนค่ารายการ Bypass เริ่มต้นแล้ว');
+        showToast(t('toastBypassReset'));
       }
     }
 
@@ -598,9 +2112,7 @@
       const res = await fetch('/api/launch-chrome', {method: 'POST'});
       if (res.ok) {
         const data = await res.json();
-        showToast('เปิด ' + data.browser + ' โหมด 2 เน็ตแล้ว (ไม่กวนแอปอื่น)');
-      } else {
-        showToast('เปิด Chrome ไม่สำเร็จ');
+        showToast(data.browser + ' (Dual-WAN)');
       }
     }
 
@@ -608,57 +2120,66 @@
       const res = await fetch('/api/launch-edge', {method: 'POST'});
       if (res.ok) {
         const data = await res.json();
-        showToast('เปิด ' + data.browser + ' โหมด 2 เน็ตแล้ว (ไม่กวนแอปอื่น)');
-      } else {
-        showToast('เปิด Edge ไม่สำเร็จ');
+        showToast(data.browser + ' (Dual-WAN)');
       }
     }
 
     async function shutdownApp() {
-      if (!confirm('ปิดแอป MultiWAN และคืนค่าเน็ต Windows กลับเป็นปกติใช่ไหมครับ?')) return;
+      if (!confirm(t('confirmQuit'))) return;
       try {
         await fetch('/api/shutdown', {method: 'POST'});
       } catch (e) {}
-      document.body.innerHTML = '<div style="text-align:center;margin-top:80px;font-family:sans-serif;color:#e2e8f0"><h2>✅ ปิดแอป MultiWAN และคืนค่า Windows Proxy เรียบร้อยแล้ว</h2><p style="color:#94a3b8;margin-top:8px">คุณสามารถปิดแท็บนี้ได้เลยครับ</p></div>';
+      document.body.innerHTML = `<div style="text-align:center;margin-top:80px;font-family:sans-serif;color:#e2e8f0"><h2>${escapeHtml(t('shutdownDone'))}</h2><p style="color:#94a3b8;margin-top:8px">${escapeHtml(t('shutdownSub'))}</p></div>`;
     }
 
     async function scanWiFiChannels() {
       const c5 = document.getElementById('chart5g');
       const c24 = document.getElementById('chart24g');
-      c5.innerHTML = '<div style="color:#94a3b8;font-size:0.82rem;padding:12px">กำลังสแกนคลื่น 5 GHz...</div>';
-      c24.innerHTML = '<div style="color:#94a3b8;font-size:0.82rem;padding:12px">กำลังสแกนคลื่น 2.4 GHz...</div>';
+      const badge = document.getElementById('tabWifiBadge');
+      badge.textContent = '...';
+      badge.className = 'tab-badge';
+      c5.innerHTML = `<div style="color:#94a3b8;font-size:0.82rem;padding:12px">${escapeHtml(t('wifiScanning5'))}</div>`;
+      c24.innerHTML = `<div style="color:#94a3b8;font-size:0.82rem;padding:12px">${escapeHtml(t('wifiScanning24'))}</div>`;
       try {
         const res = await fetch('/api/wifi-scan');
         if (!res.ok) throw new Error('scan failed');
         const data = await res.json();
         const nets = data.networks || [];
+        lastWifiNets = nets;
         renderChannelChart('chart5g', nets.filter(n => n.band.includes('5')), [36, 40, 44, 48, 52, 64, 100, 149, 153, 157, 161, 165], true);
         renderChannelChart('chart24g', nets.filter(n => n.band.includes('2.4')), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], false);
         renderWiFiAlerts(nets);
       } catch (e) {
-        c5.innerHTML = '<div style="color:#f87171;font-size:0.82rem;padding:12px">สแกนไม่สำเร็จ</div>';
+        c5.innerHTML = `<div style="color:#f87171;font-size:0.82rem;padding:12px">${escapeHtml(t('wifiScanErr'))}</div>`;
         c24.innerHTML = '';
+        badge.textContent = 'ERR';
+        badge.className = 'tab-badge warn';
       }
     }
 
     function renderWiFiAlerts(nets) {
       const box = document.getElementById('wifiAlerts');
+      const badge = document.getElementById('tabWifiBadge');
       const conflicts = nets.filter(n => n.conflict);
       box.style.display = 'block';
       if (conflicts.length === 0) {
         box.style.background = 'rgba(34, 197, 94, 0.12)';
         box.style.border = '1px solid rgba(34, 197, 94, 0.35)';
         box.style.color = '#86efac';
-        box.innerHTML = '✅ <b>เยี่ยมมาก! ไม่พบคลื่น Wi-Fi ชนกันในบ้านตอนนี้</b> ทุกช่องสัญญาณแยกกันโล่งเรียบร้อยครับ';
+        box.innerHTML = t('wifiClear');
+        badge.textContent = 'OK';
+        badge.className = 'tab-badge ok';
       } else {
         box.style.background = 'rgba(239, 68, 68, 0.12)';
         box.style.border = '1px solid rgba(239, 68, 68, 0.45)';
         box.style.color = '#fca5a5';
         const lines = conflicts.map(n => {
           const name = n.ssid ? n.ssid : (n.bssid ? `(Hidden) [${n.bssid}]` : '(Hidden)');
-          return `• <b>${escapeHtml(name)}</b> (${escapeHtml(n.band)} Ch ${n.channel}, ${n.signal}%) ชนกับ: <b>${escapeHtml((n.conflictWith || []).join(', '))}</b>`;
+          return `• <b>${escapeHtml(name)}</b> (${escapeHtml(n.band)} Ch ${n.channel}, ${n.signal}%) ${escapeHtml(t('wifiConflictsWith'))} <b>${escapeHtml((n.conflictWith || []).join(', '))}</b>`;
         });
-        box.innerHTML = '⚠️ <b>พบคลื่น Wi-Fi ชนกัน (แสดงสีแดงบนกราฟ):</b><br/>' + lines.join('<br/>');
+        box.innerHTML = t('wifiConflictHeader') + lines.join('<br/>');
+        badge.textContent = t('wifiBadgeConflict', { n: conflicts.length });
+        badge.className = 'tab-badge warn';
       }
     }
 
@@ -685,21 +2206,18 @@
       const palette = ['#38bdf8', '#22c55e', '#a78bfa', '#34d399', '#60a5fa', '#f472b6'];
       let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">`;
 
-      // Horizontal grid lines
       for (const pct of [25, 50, 75, 100]) {
         const y = padT + plotH * (1 - pct / 100);
         svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1e293b" stroke-dasharray="3,3" />`;
         svg += `<text x="${padL - 6}" y="${y + 3}" fill="#64748b" font-size="10" text-anchor="end">${pct}%</text>`;
       }
 
-      // X-axis channels
       channels.forEach((ch, idx) => {
         const x = xForIdx(idx);
         svg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" stroke="#1e293b" stroke-width="0.6" />`;
         svg += `<text x="${x}" y="${H - 10}" fill="#94a3b8" font-size="11" text-anchor="middle">${ch}</text>`;
       });
 
-      // Draw smooth bell/trapezoid curve per network first, collect labels
       const baseY = padT + plotH;
       const labelItems = [];
       nets.forEach((n, i) => {
@@ -726,7 +2244,6 @@
         labelItems.push({ cx, peakY, color, label, labelW: measureLabelWidth(label) });
       });
 
-      // Place labels without overlapping (2D bounding-box collision resolution)
       labelItems.sort((a, b) => a.peakY - b.peakY || a.cx - b.cx);
       const placed = [];
       const overlaps = (x, y, w) => {
@@ -754,7 +2271,6 @@
           }
         }
 
-        // Fallback: try horizontal offsets if vertical slots are all taken
         if (!found) {
           const stepX = Math.max(24, Math.round(halfW * 0.7));
           outer:
@@ -780,23 +2296,96 @@
           b: chosenY + 3,
         });
 
-        // Draw subtle leader line if label moved away from its curve peak
         if (Math.abs(chosenX - item.cx) > 12 || (item.peakY - chosenY) > 18 || chosenY > item.peakY) {
           const targetY = chosenY > item.peakY ? chosenY - 11 : chosenY + 3;
           svg += `<line x1="${item.cx}" y1="${item.peakY}" x2="${chosenX}" y2="${targetY}" stroke="${item.color}" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="2,2" />`;
         }
 
-        svg += `<rect x="${chosenX - halfW}" y="${chosenY - 10.5}" width="${item.labelW}" height="13.5" rx="3" fill="#0f172a" fill-opacity="0.82" />`;
+        svg += `<rect x="${chosenX - halfW}" y="${chosenY - 10.5}" width="${item.labelW}" height="13.5" rx="3" fill="#080e1c" fill-opacity="0.86" />`;
         svg += `<text x="${chosenX}" y="${chosenY}" fill="${item.color}" font-size="10.5" font-weight="700" text-anchor="middle">${escapeHtml(item.label)}</text>`;
       });
 
       if (nets.length === 0) {
-        svg += `<text x="${W / 2}" y="${H / 2}" fill="#64748b" font-size="12" text-anchor="middle">ไม่พบสัญญาณในย่านนี้</text>`;
+        svg += `<text x="${W / 2}" y="${H / 2}" fill="#64748b" font-size="12" text-anchor="middle">${escapeHtml(t('wifiNoSignal'))}</text>`;
       }
       svg += '</svg>';
       el.innerHTML = svg;
     }
 
+    function winMinimize() {
+      fetch('/api/window/minimize', { method: 'POST' }).catch(() => {});
+    }
+    async function winToggleMax() {
+      try {
+        const res = await fetch('/api/window/toggle-maximize', { method: 'POST' });
+        if (res.ok) {
+          const data = await res.json();
+          const btn = document.getElementById('winMaxBtn');
+          if (btn) {
+            btn.innerHTML = data.maximized
+              ? '<svg width="11" height="11" viewBox="0 0 12 12" fill="none"><rect x="3.5" y="1.8" width="6.7" height="6.7" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="1.8" y="3.5" width="6.7" height="6.7" rx="1" fill="#070c17" stroke="currentColor" stroke-width="1.3"/></svg>'
+              : '<svg width="11" height="11" viewBox="0 0 12 12" fill="none"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1.2" stroke="currentColor" stroke-width="1.4"/></svg>';
+          }
+        }
+      } catch (e) {}
+    }
+    function winClose() {
+      fetch('/api/window/close', { method: 'POST' }).catch(() => {});
+    }
+
+    (function initWindowDrag() {
+      const header = document.getElementById('dragHeader');
+      if (!header) return;
+      let dragging = false;
+      let moveInFlight = false;
+      let pendingMove = false;
+
+      header.addEventListener('dblclick', (e) => {
+        if (e.target.closest('button, a, input, select')) return;
+        winToggleMax();
+      });
+
+      header.addEventListener('mousedown', async (e) => {
+        if (e.button !== 0 || e.target.closest('button, a, input, select')) return;
+        try {
+          const res = await fetch('/api/window/drag-start', { method: 'POST' });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.ok) dragging = true;
+          }
+        } catch (err) {}
+      });
+
+      const flushMove = () => {
+        if (!dragging || moveInFlight) return;
+        moveInFlight = true;
+        pendingMove = false;
+        fetch('/api/window/drag-move', { method: 'POST' })
+          .catch(() => {})
+          .finally(() => {
+            moveInFlight = false;
+            if (pendingMove && dragging) flushMove();
+          });
+      };
+
+      window.addEventListener('mousemove', () => {
+        if (!dragging) return;
+        pendingMove = true;
+        flushMove();
+      });
+
+      const stopDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        pendingMove = false;
+        fetch('/api/window/drag-end', { method: 'POST' }).catch(() => {});
+      };
+      window.addEventListener('mouseup', stopDrag);
+      window.addEventListener('blur', stopDrag);
+    })();
+
+    applyStaticI18n();
+    fetch('/api/window/frameless').catch(() => {});
     fetchStatus();
     scanWiFiChannels();
     setInterval(fetchStatus, 1000);

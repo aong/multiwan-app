@@ -16,6 +16,7 @@ type InterfacePref struct {
 type AppConfig struct {
 	Mode          string                   `json:"mode"`
 	ShowVirtual   bool                     `json:"showVirtual"`
+	Language      string                   `json:"language"`
 	Interfaces    map[string]InterfacePref `json:"interfaces"`
 	BypassDomains []string                 `json:"bypassDomains"`
 }
@@ -53,12 +54,40 @@ type Store struct {
 	cfg  AppConfig
 }
 
-func DefaultConfigPath() string {
-	exe, err := os.Executable()
-	if err != nil {
-		return "config.json"
+// AppDataDir returns the writable per-user application data directory (%LOCALAPPDATA%\MultiWAN),
+// ensuring compatibility with read-only installation directories such as MSIX / Program Files.
+func AppDataDir() string {
+	if base := os.Getenv("LOCALAPPDATA"); base != "" {
+		dir := filepath.Join(base, "MultiWAN")
+		_ = os.MkdirAll(dir, 0755)
+		return dir
 	}
-	return filepath.Join(filepath.Dir(exe), "config.json")
+	if base, err := os.UserConfigDir(); err == nil && base != "" {
+		dir := filepath.Join(base, "MultiWAN")
+		_ = os.MkdirAll(dir, 0755)
+		return dir
+	}
+	if exe, err := os.Executable(); err == nil {
+		return filepath.Dir(exe)
+	}
+	return "."
+}
+
+func DefaultConfigPath() string {
+	target := filepath.Join(AppDataDir(), "config.json")
+	// One-time non-destructive migration from legacy portable config.json beside the executable
+	if _, err := os.Stat(target); os.IsNotExist(err) {
+		if exe, err := os.Executable(); err == nil {
+			legacy := filepath.Join(filepath.Dir(exe), "config.json")
+			if legacy != target {
+				if data, rerr := os.ReadFile(legacy); rerr == nil && len(data) > 0 {
+					_ = os.MkdirAll(filepath.Dir(target), 0755)
+					_ = os.WriteFile(target, data, 0644)
+				}
+			}
+		}
+	}
+	return target
 }
 
 func Load(path string) *Store {
@@ -80,6 +109,7 @@ func Load(path string) *Store {
 				s.cfg.Mode = loaded.Mode
 			}
 			s.cfg.ShowVirtual = loaded.ShowVirtual
+			s.cfg.Language = strings.TrimSpace(loaded.Language)
 			if loaded.Interfaces != nil {
 				s.cfg.Interfaces = loaded.Interfaces
 			}
@@ -115,6 +145,7 @@ func (s *Store) Get() AppConfig {
 	cp := AppConfig{
 		Mode:          s.cfg.Mode,
 		ShowVirtual:   s.cfg.ShowVirtual,
+		Language:      s.cfg.Language,
 		Interfaces:    make(map[string]InterfacePref, len(s.cfg.Interfaces)),
 		BypassDomains: append([]string(nil), s.cfg.BypassDomains...),
 	}
@@ -136,6 +167,9 @@ func (s *Store) Update(fn func(*AppConfig)) error {
 }
 
 func (s *Store) saveLocked() error {
+	if err := os.MkdirAll(filepath.Dir(s.path), 0755); err != nil {
+		return err
+	}
 	data, err := json.MarshalIndent(s.cfg, "", "  ")
 	if err != nil {
 		return err

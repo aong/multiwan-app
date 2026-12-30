@@ -20,6 +20,7 @@ func TestConfigPersistAndReload(t *testing.T) {
 	err := st.Update(func(c *AppConfig) {
 		c.Mode = "balance"
 		c.ShowVirtual = true
+		c.Language = "ja"
 		c.Interfaces["Wi-Fi"] = InterfacePref{Enabled: true, Weight: 7}
 		c.Interfaces["Wi-Fi 2"] = InterfacePref{Enabled: true, Weight: 5}
 		c.BypassDomains = append(c.BypassDomains, "*.example.com", " *.example.com ")
@@ -29,7 +30,7 @@ func TestConfigPersistAndReload(t *testing.T) {
 	}
 
 	reloaded := Load(p).Get()
-	if reloaded.Mode != "balance" || !reloaded.ShowVirtual {
+	if reloaded.Mode != "balance" || !reloaded.ShowVirtual || reloaded.Language != "ja" {
 		t.Fatalf("unexpected reloaded settings: %+v", reloaded)
 	}
 	if reloaded.Interfaces["Wi-Fi"].Weight != 7 || reloaded.Interfaces["Wi-Fi 2"].Weight != 5 {

@@ -1,10 +1,12 @@
-# Compiled binary
+# Compiled binary & dist
 multiwan.exe
+dist/
 
 # Local runtime config & browser profiles
 config.json
 config.json.tmp
 ui-window-profile/
+webview2-data/
 chrome-dualwan-profile/
 edge-dualwan-profile/
 
