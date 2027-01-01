@@ -8,7 +8,7 @@
   <Identity
     Name="ArtCollex.MultiWANPersonal"
     Publisher="CN=00FE69D1-0F28-493A-8393-D0D026C9702C"
-    Version="1.2.0.0"
+    Version="1.2.1.0"
     ProcessorArchitecture="x64" />
 
   <Properties>

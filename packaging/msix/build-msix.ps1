@@ -1,8 +1,8 @@
 # Build MSIX package for Microsoft Store / Sideloading
-# Usage: powershell -ExecutionPolicy Bypass -File packaging\msix\build-msix.ps1 [-Publisher "CN=..."] [-Version "1.2.0.0"]
+# Usage: powershell -ExecutionPolicy Bypass -File packaging\msix\build-msix.ps1 [-Publisher "CN=..."] [-Version "1.2.1.0"]
 param(
   [string]$Publisher = "",
-  [string]$Version = "1.2.0.0"
+  [string]$Version = "1.2.1.0"
 )
 
 $ErrorActionPreference = "Stop"

@@ -102,7 +102,7 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		cfg := cfgStore.Get()
 		resp := map[string]any{
-			"version":            "1.2.0",
+			"version":            "1.2.1",
 			"dataDir":            config.AppDataDir(),
 			"mode":               bal.GetMode(),
 			"language":           cfg.Language,
