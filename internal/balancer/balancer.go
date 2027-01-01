@@ -172,21 +172,28 @@ func (b *Balancer) UpdateInterface(name string, enabled *bool, weight *int) erro
 }
 
 func (b *Balancer) RefreshInterfaces() error {
-	if err := b.syncAdapters(); err != nil {
+	if err := b.syncAdapters(true); err != nil {
 		return err
 	}
 	b.RunHealthCheckNow()
 	return nil
 }
 
-// syncAdapters refreshes active IPv4 adapters, IPs, SSIDs, and signal levels
-// without resetting existing traffic counters or user settings.
-func (b *Balancer) syncAdapters() error {
-	adapters, err := netif.Discover()
+// syncAdapters refreshes active IPv4 adapters without resetting traffic counters.
+// When includeWLAN is false, it skips calling netsh unless an adapter was added or its IP changed.
+func (b *Balancer) syncAdapters(includeWLAN bool) error {
+	var adapters []netif.Adapter
+	var err error
+	if includeWLAN {
+		adapters, err = netif.Discover()
+	} else {
+		adapters, err = netif.DiscoverIPsOnly()
+	}
 	if err != nil {
 		return err
 	}
 
+	needWLANRefresh := false
 	b.mu.Lock()
 	seen := make(map[string]bool, len(adapters))
 	var newOrder []string
@@ -198,15 +205,23 @@ func (b *Balancer) syncAdapters() error {
 			if existing.ip != a.IP {
 				existing.failCount = 0
 				existing.lastError = ""
+				if !includeWLAN {
+					needWLANRefresh = true
+				}
 			}
 			existing.ip = a.IP
 			existing.mac = a.MAC
-			existing.ssid = a.SSID
-			existing.band = a.Band
-			existing.signal = a.Signal
+			if includeWLAN {
+				existing.ssid = a.SSID
+				existing.band = a.Band
+				existing.signal = a.Signal
+			}
 			existing.isVirtual = a.IsVirtual
 			existing.mu.Unlock()
 		} else {
+			if !includeWLAN && !a.IsVirtual {
+				needWLANRefresh = true
+			}
 			enabled := !a.IsVirtual
 			weight := 5
 			if pref, hasPref := b.saved[a.Name]; hasPref {
@@ -237,6 +252,11 @@ func (b *Balancer) syncAdapters() error {
 	}
 	b.order = newOrder
 	b.mu.Unlock()
+
+	// Only call netsh once when a physical adapter was added or actually changed IP
+	if needWLANRefresh {
+		return b.syncAdapters(true)
+	}
 	return nil
 }
 
@@ -294,7 +314,7 @@ func (b *Balancer) healthLoop() {
 		case <-b.stopCh:
 			return
 		case <-ticker.C:
-			_ = b.syncAdapters()
+			_ = b.syncAdapters(false)
 			b.RunHealthCheckNow()
 		}
 	}

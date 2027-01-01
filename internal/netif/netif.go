@@ -36,14 +36,27 @@ func isVirtualName(name string) bool {
 	return false
 }
 
-// Discover returns all active IPv4 interfaces (excluding loopback and link-local 169.254.x.x).
+// Discover returns all active IPv4 interfaces including WLAN SSID metadata (calls netsh).
 func Discover() ([]Adapter, error) {
+	return discoverInternal(true)
+}
+
+// DiscoverIPsOnly returns all active IPv4 interfaces without invoking netsh wlan
+// (prevents Windows 11 Location tray icon flicker during background polling).
+func DiscoverIPsOnly() ([]Adapter, error) {
+	return discoverInternal(false)
+}
+
+func discoverInternal(includeWLAN bool) ([]Adapter, error) {
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return nil, err
 	}
 
-	wlanMap := discoverWLAN()
+	var wlanMap map[string]wlanInfo
+	if includeWLAN {
+		wlanMap = discoverWLAN()
+	}
 
 	var result []Adapter
 	for _, iface := range ifaces {
@@ -70,7 +83,10 @@ func Discover() ([]Adapter, error) {
 			if ip4[0] == 169 && ip4[1] == 254 {
 				continue
 			}
-			wi := wlanMap[iface.Name]
+			var wi wlanInfo
+			if wlanMap != nil {
+				wi = wlanMap[iface.Name]
+			}
 			result = append(result, Adapter{
 				Name:      iface.Name,
 				IP:        ip4.String(),
